@@ -1,0 +1,45 @@
+name: AFAD arşivini güncelle
+
+# AFAD apiv2 yalnızca son birkaç günü verdiği için arşiv her gün güncellenip repoya yazılır.
+# Site (Streamlit Cloud) açılışta bu dosyayı temel alır, üstüne canlı güncelleme yapar.
+on:
+  schedule:
+    - cron: "17 3 * * *"        # her gün 03:17 UTC (06:17 TSİ)
+  workflow_dispatch: {}          # Actions sekmesinden elle de çalıştırılabilir
+
+permissions:
+  contents: write
+
+concurrency:
+  group: afad-arsiv
+  cancel-in-progress: false
+
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Bağımlılıklar
+        run: pip install "pandas>=2.2" "pyarrow>=14" "truststore>=0.10"
+
+      - name: Arşivi güncelle (AFAD) ve boşluğu doldur (EMSC)
+        run: python -m src.afad
+
+      - name: Değişiklik varsa commit'le
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/raw/afad_arsiv.parquet data/raw/emsc_bosluk.parquet data/raw/emsc_bosluk.json
+          if git diff --cached --quiet; then
+            echo "Yeni kayıt yok."
+          else
+            git commit -m "AFAD arşivi güncellendi ($(date -u +%Y-%m-%d))"
+            git pull --rebase
+            git push
+          fi

@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "data" / "raw"
 PROCESSED_DIR = ROOT / "data" / "processed"
+CACHE_DIR = ROOT / "data" / "cache"          # sitenin çalışma anında yazdığı dosyalar (git dışı)
 
 # Varsayılan ham veri: USGS + EMSC + ISC birleşik Türkiye kataloğu (1990-2026)
 DEFAULT_RAW = RAW_DIR / "katalog_1990_2026.parquet"

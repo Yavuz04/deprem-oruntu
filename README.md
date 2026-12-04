@@ -24,9 +24,12 @@ Tarayıcıda `http://localhost:8501` açılır.
 
 ## Canlı veri nasıl çalışıyor?
 
-1. **İlk açılış:** Sitede ilerleme çubuğu görünür ve AFAD'dan 1990'dan bugüne M ≥ 3 depremler yıl yıl çekilip
-   `data/raw/afad_arsiv.parquet` dosyasına kaydedilir. Bu sadece bir kez olur, birkaç dakika sürebilir.
-2. **Sonraki açılışlar:** Site en fazla 10 dakikada bir AFAD'a "son kayıttan beri yeni deprem var mı?" diye sorar,
+1. **Arşiv repoda:** AFAD apiv2 yalnızca son birkaç günü verdiği için AFAD arşivi
+   (`data/raw/afad_arsiv.parquet`) repoda tutulur. GitHub Actions (`.github/workflows/afad-arsiv.yml`) her gün
+   06:17 TSİ'de `python -m src.afad` ile arşive yeni depremleri ekler ve değişikliği commit'ler. Actions
+   sekmesinden **Run workflow** ile elle de çalıştırılabilir.
+2. **Site açılışı:** Site repodaki arşivi `data/cache/` altındaki çalışma kopyasına alır (repo dosyasına hiç
+   yazmaz). Ardından en fazla 10 dakikada bir AFAD'a "son kayıttan beri yeni deprem var mı?" diye sorar,
    yenileri arşive ekler ve tüm analizleri (ön işleme, artçı ayrıştırma, kümeleme, kurallar) güncel veriyle
    yeniden hesaplar (birkaç saniye). Kenar çubuğundaki **Şimdi güncelle** düğmesi beklemeden sorar.
 3. **Canlı Takip sayfası:** Dakikada bir AFAD'dan son depremleri çeker. Her depremin hangi deprem bölgesine
@@ -61,8 +64,13 @@ bakılarak otomatik tespit edilir.
 
 ## Veri
 
-- **Canlı:** AFAD Deprem Dairesi Başkanlığı, deprem.afad.gov.tr. AFAD eski yılları vermezse o dönem otomatik olarak
-  yedek katalogdan tamamlanır ve sitede kaynak buna göre yazılır.
+Analiz kataloğu üç parçadan birleştirilir, sitede kaynak satırı da buna göre yazılır:
+
+- **Eski dönem:** aşağıdaki yedek katalog (bittiği tarihe kadar).
+- **Boşluk:** yedek katalogun bittiği tarih ile AFAD arşivinin başladığı tarih arası EMSC FDSN servisinden
+  (seismicportal.eu, M ≥ 3, Türkiye kutusu) çekilir ve `data/raw/emsc_bosluk.parquet` dosyasında saklanır
+  (kapsadığı aralık `emsc_bosluk.json` içinde). Aralık zaten kapsanıyorsa servise tekrar gidilmez.
+- **Canlı:** AFAD Deprem Dairesi Başkanlığı, deprem.afad.gov.tr.
 - **Yedek:** `data/raw/katalog_1990_2026.parquet`, USGS + EMSC + ISC kayıtlarının birleştirilip tekrarlardan
   arındırıldığı Türkiye kataloğu (84.080 olay, 1990–2026). Kaynak:
   [github.com/Ayberkrk/turkiye-deprem-verisi](https://github.com/Ayberkrk/turkiye-deprem-verisi) (kod MIT; veri

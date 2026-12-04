@@ -43,14 +43,14 @@ def _offline():
 @st.cache_data(ttl=UPDATE_MINUTES * 60, show_spinner="AFAD'dan yeni depremler kontrol ediliyor...")
 def _update() -> dict:
     try:
-        return afad.update()
+        return afad.update(afad.LIVE_ARCHIVE)
     except afad.AfadError as e:
         return {"hata": str(e)}
 
 
 @st.cache_data(show_spinner="Analizler güncel veriyle hesaplanıyor...", max_entries=2)
 def _compute(version: int):
-    raw, name = afad.load_catalog()
+    raw, name = afad.load_catalog(afad.LIVE_ARCHIVE, gap_cache=afad.EMSC_GAP_CACHE)
     return run_pipeline(raw, name)
 
 
@@ -59,13 +59,13 @@ def _backfill_with_progress() -> bool:
     if time.time() - _last_failure["t"] < 600:      # 10 dk içinde tekrar deneme
         return False
     with _backfill_lock:
-        if afad.archive_exists():                    # başka bir oturum bu arada kurmuş olabilir
+        if afad.archive_exists(afad.LIVE_ARCHIVE):   # başka bir oturum bu arada kurmuş olabilir
             return True
         box = st.status("AFAD deprem arşivi ilk kez kuruluyor (1990'dan bugüne). Bu işlem bir kez yapılır, "
                         "birkaç dakika sürebilir...", expanded=True)
         bar = box.progress(0.0)
         try:
-            afad.backfill(lambda p, m: bar.progress(min(p, 1.0), text=m))
+            afad.backfill(lambda p, m: bar.progress(min(p, 1.0), text=m), path=afad.LIVE_ARCHIVE)
             box.update(label="AFAD arşivi kuruldu", state="complete", expanded=False)
             return True
         except afad.AfadError as e:
@@ -77,9 +77,11 @@ def _backfill_with_progress() -> bool:
 
 def load_all():
     """(df, ms, meta, pre_mc) döndürür. Canlı modda veriyi AFAD'dan güncel tutar."""
-    if DATA_MODE == "canli" and (afad.archive_exists() or _backfill_with_progress()):
+    if DATA_MODE == "canli":
+        afad.sync_live()                             # repodaki (Actions'ın her gün güncellediği) arşivi temel al
+    if DATA_MODE == "canli" and (afad.archive_exists(afad.LIVE_ARCHIVE) or _backfill_with_progress()):
         info = _update()
-        version = C.RAW_DIR.joinpath("afad_arsiv.parquet").stat().st_mtime_ns
+        version = afad.LIVE_ARCHIVE.stat().st_mtime_ns
         df, ms, meta, pre_mc = _compute(version)
         meta = dict(meta, mod="canli", durum=afad.status(), hata=info.get("hata"))
         return df, ms, meta, pre_mc

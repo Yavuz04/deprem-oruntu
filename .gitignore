@@ -2,8 +2,9 @@ __pycache__/
 *.pyc
 .venv/
 
-# AFAD'dan çalışma anında üretilen yerel arşiv ve durum (her ortam kendi kurar)
-data/raw/afad_arsiv.parquet
+# Sitenin çalışma anında yazdığı dosyalar. data/raw/afad_arsiv.parquet ve emsc_bosluk.*
+# ise repoda tutulur (GitHub Actions her gün günceller).
+data/cache/
 data/raw/afad_durum.json
 
 # yerel sırlar / editör

@@ -6,8 +6,16 @@ Akış:
   2. Sonraki her güncellemede yalnızca son kayıttan bu yana gelen depremler çekilir
      (artımlı güncelleme) ve arşive eklenir. AFAD sonradan güncellediği depremleri
      aynı eventID ile tekrar gönderdiği için en yeni kayıt tutulur.
-  3. AFAD'ın eski yılları vermediği bir durumda o dönem, projeyle gelen birleşik
-     katalogdan tamamlanır. AFAD'a hiç ulaşılamazsa site birleşik katalogla çalışır.
+  3. AFAD apiv2 yalnızca son birkaç günü verdiği için eski dönem projeyle gelen birleşik
+     katalogdan, birleşik katalogun bittiği tarih ile AFAD arşivinin başladığı tarih arasındaki
+     boşluk ise EMSC'den (src/emsc.py) tamamlanır. AFAD'a hiç ulaşılamazsa site birleşik
+     katalogla çalışır.
+
+Kalıcılık: data/raw/afad_arsiv.parquet repoda tutulur ve her gün GitHub Actions
+(.github/workflows/afad-arsiv.yml) tarafından `python -m src.afad` ile güncellenip commit'lenir.
+Çalışan site bu dosyaya yazmaz: açılışta onu data/cache/ altındaki çalışma kopyasına katar
+(sync_live) ve canlı güncellemeleri o kopyaya yapar. Böylece Streamlit Cloud yeniden
+başladığında en fazla bir günlük veri yeniden çekilir ve repo dosyası hiç değişmez.
 
 Servis adresi AFAD_BASE ortam değişkeniyle değiştirilebilir (test için).
 
@@ -32,10 +40,14 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 
 from . import config as C
+from . import emsc
 
 BASE = os.environ.get("AFAD_BASE", "https://deprem.afad.gov.tr").rstrip("/")
 FILTER_URL = BASE + "/apiv2/event/filter"
-ARCHIVE = C.RAW_DIR / "afad_arsiv.parquet"
+ARCHIVE = C.RAW_DIR / "afad_arsiv.parquet"                  # repoda, Actions günceller
+LIVE_ARCHIVE = C.CACHE_DIR / "afad_arsiv_canli.parquet"     # sitenin çalışma kopyası (git dışı)
+EMSC_GAP = C.RAW_DIR / "emsc_bosluk.parquet"                # repoda, boşluk dönemi EMSC verisi
+EMSC_GAP_CACHE = C.CACHE_DIR / "emsc_bosluk.parquet"        # repodaki boşluğu kapsamıyorsa site buraya çeker
 STATE = C.RAW_DIR / "afad_durum.json"
 ARCHIVE_MIN_MAG = 3.0           # arşive alınan en küçük büyüklük
 START_YEAR = 1990
@@ -228,11 +240,31 @@ def _merge(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
     return both.sort_values("time_utc").reset_index(drop=True)
 
 
-def archive_exists() -> bool:
-    return ARCHIVE.exists()
+def archive_exists(path=ARCHIVE) -> bool:
+    return path.exists()
 
 
-def backfill(progress=None) -> pd.DataFrame:
+_synced = {"mtime": None}
+
+
+def sync_live():
+    """Repodaki arşivi sitenin çalışma kopyasına katar. Repo dosyası değiştiyse (ör. git pull) tekrar katar."""
+    if not ARCHIVE.exists():
+        return
+    m = ARCHIVE.stat().st_mtime_ns
+    if _synced["mtime"] == m and LIVE_ARCHIVE.exists():
+        return
+    with _lock:
+        seed = pd.read_parquet(ARCHIVE)
+        live = pd.read_parquet(LIVE_ARCHIVE) if LIVE_ARCHIVE.exists() else pd.DataFrame()
+        merged = _merge(seed, live)
+        if live.empty or len(merged) != len(live):
+            LIVE_ARCHIVE.parent.mkdir(parents=True, exist_ok=True)
+            merged.to_parquet(LIVE_ARCHIVE, index=False)
+    _synced["mtime"] = m
+
+
+def backfill(progress=None, path=ARCHIVE) -> pd.DataFrame:
     """İlk kurulum: START_YEAR'dan bugüne yıl yıl çeker. progress(oran, mesaj) ile ilerleme bildirir."""
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     _get({"start": _fmt(now - timedelta(hours=1)), "end": _fmt(now), "minmag": 9, "format": "json"},
@@ -257,8 +289,9 @@ def backfill(progress=None) -> pd.DataFrame:
     if not parts:
         raise AfadError("AFAD hiç kayıt döndürmedi.")
     df = _merge(pd.DataFrame(), pd.concat(parts, ignore_index=True))
+    path.parent.mkdir(parents=True, exist_ok=True)
     with _lock:
-        df.to_parquet(ARCHIVE, index=False)
+        df.to_parquet(path, index=False)
     _save_state({"ilk_kurulum": _now_iso(),
                  "son_guncelleme": _now_iso(),
                  "afad_ilk_olay": str(df["time_utc"].min()),
@@ -268,10 +301,10 @@ def backfill(progress=None) -> pd.DataFrame:
     return df
 
 
-def update() -> dict:
+def update(path=ARCHIVE) -> dict:
     """Artımlı güncelleme: son kayıttan bu yana gelen depremleri ekler. Kaç yeni deprem geldiğini döndürür."""
     with _lock:
-        old = pd.read_parquet(ARCHIVE)
+        old = pd.read_parquet(path)
     last = old["time_utc"].max().tz_convert("UTC").tz_localize(None)
     start = last - timedelta(hours=OVERLAP_HOURS)
     now = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=5)
@@ -279,27 +312,45 @@ def update() -> dict:
     n_before = len(old)
     merged = _merge(old, new)
     with _lock:
-        merged.to_parquet(ARCHIVE, index=False)
+        merged.to_parquet(path, index=False)
     info = {"son_guncelleme": _now_iso(),
             "son_yeni_kayit": int(len(merged) - n_before)}
     _save_state(info)
     return info
 
 
-def load_catalog() -> tuple[pd.DataFrame, str]:
-    """Analizde kullanılacak katalog. AFAD'ın vermediği eski dönem birleşik katalogdan tamamlanır."""
+def _d(t) -> str:
+    return pd.Timestamp(t).tz_convert("Europe/Istanbul").strftime("%d.%m.%Y")
+
+
+def load_catalog(path=ARCHIVE, gap_cache=None) -> tuple[pd.DataFrame, str]:
+    """Analizde kullanılacak katalog: birleşik katalog (eski dönem) + EMSC (boşluk) + AFAD (canlı).
+
+    gap_cache verilirse ve repodaki EMSC dosyası boşluğu kapsamıyorsa EMSC verisi oraya çekilir
+    (site bunu kullanır; repo dosyasını yalnızca `python -m src.afad` yazar).
+    """
     with _lock:
-        afad = pd.read_parquet(ARCHIVE)
+        afad = pd.read_parquet(path)
     first = afad["time_utc"].min()
     base_cols = ["source_event_id", "time_utc", "latitude", "longitude", "depth_km", "magnitude", "mag_type", "source"]
-    if first > pd.Timestamp(f"{START_YEAR + 1}-01-01", tz="UTC") and C.DEFAULT_RAW.exists():
-        old = pd.read_parquet(C.DEFAULT_RAW)
-        old = old[old["time_utc"] < first][base_cols]
-        df = pd.concat([old, afad], ignore_index=True)
-        name = f"AFAD ({first:%Y-%m-%d} sonrası, canlı) + birleşik katalog (öncesi)"
-    else:
-        df = afad
-        name = "AFAD (deprem.afad.gov.tr, canlı)"
+    if not (first > pd.Timestamp(f"{START_YEAR + 1}-01-01", tz="UTC") and C.DEFAULT_RAW.exists()):
+        return afad.sort_values("time_utc").reset_index(drop=True), "AFAD (deprem.afad.gov.tr, canlı)"
+
+    old = pd.read_parquet(C.DEFAULT_RAW)
+    old = old[old["time_utc"] < first][base_cols]
+    cat_end = old["time_utc"].max()
+    parts = [old]
+    name = f"USGS + EMSC + ISC birleşik katalog (→ {_d(cat_end)})"
+    if first - cat_end > pd.Timedelta(hours=1):
+        try:
+            g = emsc.gap(cat_end, first, EMSC_GAP, fallback=gap_cache)
+            parts.append(g)
+            name += f" + EMSC ({_d(cat_end)} → {_d(first)}; {len(g)} deprem)"   # virgül değil: source_note virgülü noktaya çevirir
+        except emsc.EmscError:
+            name += f" + eksik dönem ({_d(cat_end)} → {_d(first)}; EMSC'ye ulaşılamadı)"
+    parts.append(afad)
+    name += f" + AFAD canlı ({_d(first)} →)"
+    df = pd.concat(parts, ignore_index=True)
     return df.sort_values("time_utc").reset_index(drop=True), name
 
 
@@ -311,6 +362,7 @@ def recent(hours: int = 48, minmag: float = 1.5) -> pd.DataFrame:
 
 if __name__ == "__main__":
     import argparse
+    sys.stdout.reconfigure(encoding="utf-8")     # Windows'ta çıktı yönlendirilince cp1254 "→" yazamıyor
     ap = argparse.ArgumentParser(description="AFAD arşivini kur veya güncelle")
     ap.add_argument("--test", action="store_true", help="Sadece bağlantıyı ve saat dilimini test et")
     a = ap.parse_args()
@@ -319,8 +371,12 @@ if __name__ == "__main__":
         r = recent(24, 0)
         print(f"Son 24 saatte {len(r)} deprem. En yenisi:")
         print(r.sort_values("time_utc").tail(5).to_string())
-    elif archive_exists():
-        print(update())
     else:
-        df = backfill(lambda p, m: print(f"%{p * 100:3.0f}  {m}"))
-        print(f"{len(df)} deprem arşivlendi → {ARCHIVE}")
+        if archive_exists():
+            print(update())
+        else:
+            df = backfill(lambda p, m: print(f"%{p * 100:3.0f}  {m}"))
+            print(f"{len(df)} deprem arşivlendi → {ARCHIVE}")
+        # boşluk dönemi EMSC verisini de repoya yazar (aralık zaten kapsanıyorsa servise gidilmez)
+        cat, name = load_catalog()
+        print(f"Katalog: {name} · toplam {len(cat)} kayıt")
