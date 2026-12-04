@@ -72,7 +72,7 @@ if rules.empty:
 
 if True:
     show = rules[["eğer", "ise", "destek", "güven", "lift", "olay_sayısı"]].copy()
-    st.dataframe(show, hide_index=True, use_container_width=True, height=420,
+    st.dataframe(show, hide_index=True, width="stretch", height=420,
                  column_config={
                      "eğer": st.column_config.TextColumn("Eğer", width="large"),
                      "ise": st.column_config.TextColumn("İse", width="medium"),
@@ -89,7 +89,7 @@ if True:
                      labels={"destek": "Destek", "güven": "Güven", "lift": "Lift"})
     fig.update_traces(marker=dict(size=10, line=dict(color="#ffffff", width=1)))
     fig.update_layout(title="Kurallar: destek – güven (renk: lift)")
-    st.plotly_chart(style(fig, 400, legend=False), use_container_width=True)
+    st.plotly_chart(style(fig, 400, legend=False), width="stretch")
 
 # ------------------------------------------------------------------ Bağımsızlık testi
 st.header("Bir ilişki gerçek mi? Ki-kare bağımsızlık testi")
@@ -129,4 +129,4 @@ pct = (tab.div(tab.sum(axis=1), axis=0) * 100).round(1)
 fig = px.imshow(pct, text_auto=".1f", color_continuous_scale=SEQ_BLUE, aspect="auto",
                 labels={"x": ATTRIBUTES[b], "y": ATTRIBUTES[a], "color": "Satır %"})
 fig.update_layout(title=f"Her {ATTRIBUTES[a].lower()} için {ATTRIBUTES[b].lower()} dağılımı (satır yüzdesi)")
-st.plotly_chart(style(fig, 360, legend=False), use_container_width=True)
+st.plotly_chart(style(fig, 360, legend=False), width="stretch")

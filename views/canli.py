@@ -100,11 +100,11 @@ def panel():
                                          "bolge": True, "boyut": False, "latitude": False, "longitude": False},
                              labels={"magnitude": "Büyüklük", "depth_km": "Derinlik (km)", "saat": "Zaman",
                                      "yer": "Yer", "bolge": "Bölge", "durum": ""})
-        st.plotly_chart(map_layout(fig, 520), use_container_width=True, key=f"canli_harita")
+        st.plotly_chart(map_layout(fig, 520), width="stretch", key=f"canli_harita")
     with right:
         t = ev[["zaman", "yer", "magnitude", "depth_km", "bolge", "durum"]].copy()
         t["zaman"] = t["zaman"].dt.strftime("%d.%m %H:%M")
-        st.dataframe(t, hide_index=True, use_container_width=True, height=520,
+        st.dataframe(t, hide_index=True, width="stretch", height=520,
                      column_config={"zaman": "Zaman (TSİ)", "yer": "Yer",
                                     "magnitude": st.column_config.NumberColumn("M", format="%.1f"),
                                     "depth_km": st.column_config.NumberColumn("Derinlik", format="%.1f km"),

@@ -83,7 +83,7 @@ with left:
                            hovertext=f"Ana şok · {main.time_utc:%Y-%m-%d} · M{main.magnitude:.1f}", hoverinfo="text")
         fig.update_layout(legend=dict(x=0.01, y=0.01))
         st.plotly_chart(map_layout(fig, 480, zoom=6.2).update_layout(
-            map_center={"lat": main.latitude, "lon": main.longitude}), use_container_width=True)
+            map_center={"lat": main.latitude, "lon": main.longitude}), width="stretch")
         st.caption("Koyu renk: ana şoka zamanca yakın artçılar. Açık renk: aylar sonraki artçılar.")
     else:
         st.info("Bu ana şokun M ≥ Mc artçısı bulunmuyor.")
@@ -93,7 +93,7 @@ with right:
         daily = daily.reindex(range(0, min(61, int(days) + 1)), fill_value=0)
         fig = px.bar(x=daily.index, y=daily.values, labels={"x": "Ana şoktan sonraki gün", "y": "Artçı sayısı"},
                      color_discrete_sequence=[PALETTE[0]], title="İlk 60 gün, günlük artçı sayısı")
-        st.plotly_chart(style(fig, 250, legend=False), use_container_width=True)
+        st.plotly_chart(style(fig, 250, legend=False), width="stretch")
     if fit.get("ok"):
         edges = np.logspace(np.log10(0.01), np.log10(days), 25)
         cnt, _ = np.histogram(seq["gun"], edges)
@@ -109,7 +109,7 @@ with right:
         fig.update_xaxes(type="log", title="Ana şoktan sonraki süre (gün, log)")
         fig.update_yaxes(type="log", title="Artçı / gün (log)")
         fig.update_layout(title="Omori yasası: n(t) = K / (t + c)^p")
-        st.plotly_chart(style(fig, 300), use_container_width=True)
+        st.plotly_chart(style(fig, 300), width="stretch")
     elif n:
         st.caption("Omori uyumu için en az 20 artçı gerekiyor.")
 
@@ -128,7 +128,7 @@ with c1:
     fig.update_yaxes(type="log", title="Ortalama artçı sayısı (log)")
     fig.update_xaxes(title="Ana şok büyüklüğü")
     fig.update_layout(title="Üretkenlik: büyüklük arttıkça artçı sayısı")
-    st.plotly_chart(style(fig, 380), use_container_width=True)
+    st.plotly_chart(style(fig, 380), width="stretch")
     st.markdown(f"Büyüklükteki **1 birimlik artış**, ortalama artçı sayısını yaklaşık **{10 ** alpha:.0f} katına** "
                 f"çıkarıyor (α = {alpha:.2f}). Literatürde α genellikle 0.8–1.0 aralığında raporlanır.")
 with c2:
@@ -143,7 +143,7 @@ with c2:
                     name="Båth yasası: 1.2")
     fig.update_yaxes(title="Ana şok sayısı")
     fig.update_layout(title="Båth yasası (M ≥ 5 ana şoklar)", bargap=0.05)
-    st.plotly_chart(style(fig, 380), use_container_width=True)
+    st.plotly_chart(style(fig, 380), width="stretch")
     st.markdown(f"M ≥ 5 olan {len(b5)} ana şokta en büyük artçı, ana şoktan ortalama **{b5['bath_farki'].mean():.2f}** "
                 "birim küçük. Küçük ana şoklar dahil edilmedi: M3.5'lik bir ana şokun artçıları Mc = 3.2 sınırı "
                 "nedeniyle en fazla 0.3 küçük olabilir ve bu, ortalamayı yapay olarak düşürür.")
@@ -155,6 +155,6 @@ y = y.reset_index().melt(id_vars="yil", var_name="Seri", value_name="Sayı")
 fig = px.line(y, x="yil", y="Sayı", color="Seri", markers=True, color_discrete_sequence=PALETTE,
               labels={"yil": "Yıl", "Sayı": "Deprem sayısı"})
 fig.update_traces(line_width=2, marker_size=8)
-st.plotly_chart(style(fig, 340), use_container_width=True)
+st.plotly_chart(style(fig, 340), width="stretch")
 st.caption("Artçılar çıkarıldığında büyük deprem yıllarındaki (ör. 1999 Gölcük-Düzce, 2011 Van, 2023 "
            "Kahramanmaraş) zirveler büyük ölçüde kayboluyor. Bu yüzden kümeleme ve birliktelik kuralları ana şoklar üzerinde yapıldı.")

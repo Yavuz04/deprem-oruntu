@@ -110,7 +110,7 @@ def render_data_status(meta: dict):
                        f"AFAD en fazla {UPDATE_MINUTES} dakikada bir sorgulanır.")
             if meta.get("hata"):
                 st.caption(f":orange[Son güncelleme başarısız, önceki veri gösteriliyor.]")
-            if st.button("Şimdi güncelle", icon=":material/refresh:", use_container_width=True):
+            if st.button("Şimdi güncelle", icon=":material/refresh:", width="stretch"):
                 refresh_now()
                 st.rerun()
         else:

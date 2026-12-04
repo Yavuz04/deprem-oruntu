@@ -22,7 +22,7 @@ c1, c2 = st.columns([3, 2])
 with c1:
     st.dataframe(steps.rename(columns={"adım": "Adım", "açıklama": "Açıklama", "önce": "Önce",
                                        "sonra": "Sonra", "silinen": "Silinen"}),
-                 hide_index=True, use_container_width=True,
+                 hide_index=True, width="stretch",
                  column_config={"Açıklama": st.column_config.TextColumn(width="large")})
 with c2:
     fig = px.bar(steps, y="adım", x="sonra", orientation="h", text="sonra",
@@ -30,7 +30,7 @@ with c2:
     fig.update_traces(texttemplate="%{text:,}", textposition="outside", cliponaxis=False)
     fig.update_yaxes(autorange="reversed")
     fig.update_xaxes(range=[0, steps["sonra"].max() * 1.25])
-    st.plotly_chart(style(fig, 300, legend=False), use_container_width=True)
+    st.plotly_chart(style(fig, 300, legend=False), width="stretch")
 
 st.subheader("Büyüklük–frekans dağılımı ve tamamlanmışlık (Mc)")
 mc, b = meta["mc"], meta["b_degeri"]
@@ -50,7 +50,7 @@ fig.add_vline(x=mc, line_color=TEXT2, line_dash="dot",
               annotation_text=f"Mc = {mc:.1f}", annotation_position="top right")
 fig.update_yaxes(type="log", title="Deprem sayısı (log)")
 fig.update_xaxes(title="Büyüklük")
-st.plotly_chart(style(fig, 420), use_container_width=True)
+st.plotly_chart(style(fig, 420), width="stretch")
 st.markdown(
     f"- **Mc (tamamlanmışlık büyüklüğü):** Maksimum eğrilik yöntemiyle **{mc:.1f}** bulundu. Bu değerin altındaki "
     "depremler ağ tarafından eksik kaydedildiği için (grafikte sol tarafta sayıların düşmesi) analizden çıkarıldı.\n"
@@ -67,7 +67,7 @@ with c1:
     fig.update_traces(texttemplate="%{text:,}", textposition="outside", cliponaxis=False)
     fig.update_yaxes(autorange="reversed", title=None)
     fig.update_xaxes(range=[0, g["Sayı"].max() * 1.2])
-    st.plotly_chart(style(fig, 320, legend=False), use_container_width=True)
+    st.plotly_chart(style(fig, 320, legend=False), width="stretch")
     st.caption("Katalog farklı büyüklük ölçeklerini (Md, ML, mb, Mw...) karıştırıyor. Bu çalışmada kurumların "
                "verdiği büyüklük kullanıldı; ölçekleri tek bir Mw'ye dönüştürmek geliştirme önerisi olarak bırakıldı.")
 with c2:
@@ -79,7 +79,7 @@ with c2:
                        labels={"depth_km": "Derinlik (km)", "derinlik_turu": ""})
     fig.update_layout(bargap=0.05)
     fig.update_yaxes(title="Deprem sayısı")
-    st.plotly_chart(style(fig, 320), use_container_width=True)
+    st.plotly_chart(style(fig, 320), width="stretch")
     st.caption(f"Depremlerin %{meta['sabit_derinlik_orani'] * 100:.0f} kadarı tam 0, 5, 10 veya 33 km'de. Bunlar "
                "gerçek ölçüm değil, derinliğin çözülemediği durumlarda kurumların atadığı varsayılan değerler. "
                "Derinlik sınıflarını yorumlarken bu dikkate alındı.")
@@ -93,6 +93,6 @@ st.markdown(
 )
 cols = ["time_utc", "latitude", "longitude", "depth_km", "magnitude", "mag_group", "mevsim", "gun_dilimi",
         "donem", "derinlik_sinifi", "buyukluk_sinifi", "olay_turu"]
-st.dataframe(df[cols].tail(200).iloc[::-1], hide_index=True, use_container_width=True, height=300)
+st.dataframe(df[cols].tail(200).iloc[::-1], hide_index=True, width="stretch", height=300)
 st.download_button("Temizlenmiş veriyi CSV olarak indir", df[cols].to_csv(index=False).encode("utf-8"),
                    file_name="temiz_deprem_katalogu.csv", mime="text/csv")

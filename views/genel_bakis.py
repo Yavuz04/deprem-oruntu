@@ -32,7 +32,7 @@ with left:
                          hover_data={"tarih": True, "magnitude": ":.1f", "depth_km": ":.0f",
                                      "latitude": False, "longitude": False, "olay_turu": False},
                          labels={"magnitude": "Büyüklük", "depth_km": "Derinlik (km)", "tarih": "Tarih"})
-    st.plotly_chart(map_layout(fig, 480), use_container_width=True)
+    st.plotly_chart(map_layout(fig, 480), width="stretch")
 with right:
     st.subheader("Yıllara göre deprem sayısı")
     yearly = df.groupby(["yil", "olay_turu"]).size().reset_index(name="sayi")
@@ -40,7 +40,7 @@ with right:
                  category_orders={"olay_turu": ["Ana şok", "Artçı", "Öncü"]},
                  color_discrete_sequence=PALETTE, labels={"yil": "Yıl", "sayi": "Deprem sayısı", "olay_turu": ""})
     fig.update_traces(marker_line_color="#ffffff", marker_line_width=1)
-    st.plotly_chart(style(fig, 440), use_container_width=True)
+    st.plotly_chart(style(fig, 440), width="stretch")
     st.caption("Ani sıçramalar (ör. 1999, 2011, 2023) büyük ölçüde artçılardan geliyor. "
                "Ana şok sayısı yıllar boyunca çok daha düzgün seyrediyor.")
 

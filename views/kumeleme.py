@@ -92,7 +92,7 @@ with tab1:
     m3.metric("Silhouette", f"{q_db['silhouette']:.2f}")
     m4.metric("Davies-Bouldin", f"{q_db['davies_bouldin']:.2f}")
     fig, d_db = cluster_map(data, lab_db, names_db)
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
     st.caption("Kümeler, ağırlık merkezine en yakın il veya bölgenin adıyla isimlendirildi. Gri noktalar 9. ve "
                "sonraki kümeler, en açık gri noktalar gürültü (hiçbir yoğun bölgeye ait olmayan depremler).")
     st.subheader("Küme özetleri")
@@ -100,7 +100,7 @@ with tab1:
         "deprem_sayisi": "Deprem", "ort_buyukluk": "Ort. M", "en_buyuk": "En büyük M",
         "ort_derinlik_km": "Ort. derinlik", "medyan_derinlik_km": "Medyan derinlik",
         "merkez_enlem": "Merkez enlem", "merkez_boylam": "Merkez boylam"}),
-        hide_index=True, use_container_width=True, height=320)
+        hide_index=True, width="stretch", height=320)
 
 with tab2:
     m1, m2, m3, m4 = st.columns(4)
@@ -109,7 +109,7 @@ with tab2:
     m3.metric("Silhouette", f"{q_km['silhouette']:.2f}")
     m4.metric("Davies-Bouldin", f"{q_km['davies_bouldin']:.2f}")
     fig, _ = cluster_map(data, lab_km, names_km)
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
     st.caption("K-Means alanı Voronoi hücrelerine böler: bir fay hattını birkaç parçaya bölebilir, denizdeki "
                "seyrek depremleri bile en yakın merkeze bağlar.")
 
@@ -122,7 +122,7 @@ with tab3:
         "K-Means": [k, "%0", f"{q_km['silhouette']:.2f}", f"{q_km['davies_bouldin']:.2f}",
                     "Yuvarlak / dışbükey", "Evet (k)"],
     })
-    st.dataframe(comp, hide_index=True, use_container_width=True)
+    st.dataframe(comp, hide_index=True, width="stretch")
     better_sil = "K-Means" if q_km["silhouette"] > q_db["silhouette"] else "DBSCAN"
     st.markdown(
         f"**Silhouette skoru {better_sil} lehine çıkıyor.** Bu, K-Means'in daha iyi olduğu anlamına gelmiyor: "
@@ -136,11 +136,11 @@ with tab3:
     with a:
         st.markdown("**DBSCAN**")
         st.plotly_chart(cluster_map(data, lab_db, names_db)[0].update_layout(height=380, showlegend=False),
-                        use_container_width=True, key="cmp_db")
+                        width="stretch", key="cmp_db")
     with b:
         st.markdown("**K-Means**")
         st.plotly_chart(cluster_map(data, lab_km, names_km)[0].update_layout(height=380, showlegend=False),
-                        use_container_width=True, key="cmp_km")
+                        width="stretch", key="cmp_km")
 
 with tab4:
     st.markdown(
@@ -158,4 +158,4 @@ with tab4:
     fig = px.line(kdf, x="Sıra", y="Mesafe (km)", color_discrete_sequence=[PALETTE[0]])
     fig.add_hline(y=eps, line_dash="dot", line_color=TEXT2, annotation_text=f"seçili eps = {eps} km")
     fig.update_yaxes(range=[0, min(150, float(np.percentile(dist, 99)))])
-    st.plotly_chart(style(fig, 380, legend=False), use_container_width=True)
+    st.plotly_chart(style(fig, 380, legend=False), width="stretch")
