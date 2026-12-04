@@ -117,9 +117,9 @@ with tab3:
     comp = pd.DataFrame({
         "Ölçüt": ["Küme sayısı", "Gürültü olarak ayrılan", "Silhouette (yüksek iyi)", "Davies-Bouldin (düşük iyi)",
                   "Küme şekli varsayımı", "Önceden küme sayısı gerekir mi?"],
-        "DBSCAN": [n_db, f"%{(lab_db == -1).mean() * 100:.0f}", f"{q_db['silhouette']:.2f}",
+        "DBSCAN": [str(n_db), f"%{(lab_db == -1).mean() * 100:.0f}", f"{q_db['silhouette']:.2f}",
                    f"{q_db['davies_bouldin']:.2f}", "Serbest (uzun, ince, kıvrımlı olabilir)", "Hayır"],
-        "K-Means": [k, "%0", f"{q_km['silhouette']:.2f}", f"{q_km['davies_bouldin']:.2f}",
+        "K-Means": [str(k), "%0", f"{q_km['silhouette']:.2f}", f"{q_km['davies_bouldin']:.2f}",
                     "Yuvarlak / dışbükey", "Evet (k)"],
     })
     st.dataframe(comp, hide_index=True, width="stretch")
