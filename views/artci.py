@@ -1,0 +1,160 @@
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
+
+from src.decluster import fit_omori, gk_window, omori_rate, productivity_fit
+from src.geo import haversine_km, nearest_place
+from src.ui import PALETTE, SEQ_BLUE, TEXT2, load_all, map_layout, source_note, style
+
+df, ms, meta, _ = load_all()
+
+st.title("2 · Artçı Analizi: Zamandaki Örüntüler")
+source_note(meta)
+st.markdown(
+    "Depremler zamanda bağımsız değildir: büyük bir depremden sonra aynı bölgede çok sayıda artçı gelir. "
+    "**Gardner-Knopoff (1974)** yöntemiyle her deprem *ana şok*, *artçı* veya *öncü* olarak etiketlendi: "
+    "her ana şokun büyüklüğüne bağlı bir mesafe ve süre penceresi var, bu pencereye düşen küçük depremler o "
+    "ana şokun dizisine atanıyor."
+)
+
+with st.expander("Gardner-Knopoff pencere boyutları"):
+    mm = np.arange(3.5, 8.01, 0.5)
+    L, T = gk_window(mm)
+    st.dataframe(pd.DataFrame({"Büyüklük": mm, "Mesafe penceresi (km)": L.round(0),
+                               "Süre penceresi (gün)": T.round(0)}), hide_index=True)
+    st.caption("Yöntem depremi tek bir nokta kabul eder. M7+ depremlerde fay kırığı yüzlerce km olabildiği için "
+               "artçıların bir kısmı pencerenin dışında kalabilir. Aşağıdaki incelemede 'Özel pencere' ile bu "
+               "düzeltilebilir.")
+
+# ------------------------------------------------------------------ Ana şok inceleme
+st.header("Bir depremi incele")
+cands = ms[ms["magnitude"] >= 5.5].sort_values("magnitude", ascending=False).copy()
+cands["etiket"] = cands.apply(lambda r: f"{r.time_utc:%Y-%m-%d} · M{r.magnitude:.1f} · "
+                                        f"{nearest_place(r.latitude, r.longitude)} yakını", axis=1)
+c1, c2 = st.columns([2, 2])
+choice = c1.selectbox("Ana şok", cands["etiket"].tolist())
+main = cands[cands["etiket"] == choice].iloc[0]
+mode = c2.radio("Artçılar nasıl seçilsin?", ["Gardner-Knopoff dizisi", "Özel pencere"], horizontal=True)
+
+L0, T0 = gk_window(main.magnitude)
+if mode == "Gardner-Knopoff dizisi":
+    seq = df[(df["dizi_id"] == main.dizi_id) & (df["olay_turu"] == "Artçı")].copy()
+    radius, days = float(L0), float(T0)
+else:
+    c1, c2 = st.columns(2)
+    radius = c1.slider("Yarıçap (km)", 10, 400, int(max(L0, 50)), 5)
+    days = c2.slider("Süre (gün)", 7, 1500, int(min(T0, 365)), 1)
+    after = df[(df["time_utc"] > main.time_utc) &
+               (df["time_utc"] <= main.time_utc + pd.Timedelta(days=days))]
+    seq = after[haversine_km(main.latitude, main.longitude, after["latitude"], after["longitude"]) <= radius].copy()
+
+seq["gun"] = (seq["time_utc"] - main.time_utc).dt.total_seconds() / 86400
+n = len(seq)
+max_af = seq["magnitude"].max() if n else np.nan
+fit = fit_omori(seq["gun"].to_numpy(), t_start=0.01, t_end=days) if n else {"ok": False}
+
+m1, m2, m3, m4, m5 = st.columns(5)
+m1.metric("Artçı sayısı", f"{n:,}".replace(",", "."))
+m2.metric("En büyük artçı", f"M{max_af:.1f}" if n else "–")
+m3.metric("Båth farkı (ΔM)", f"{main.magnitude - max_af:.1f}" if n else "–",
+          help="Ana şok ile en büyük artçı arasındaki fark. Båth yasasına göre ortalama ~1.2.")
+m4.metric("Omori p", f"{fit['p']:.2f}" if fit.get("ok") else "–",
+          help="Artçı sayısının azalma hızı. Literatürde genellikle 0.9–1.5.")
+m5.metric("Omori c (gün)", f"{fit['c']:.3f}" if fit.get("ok") else "–")
+
+left, right = st.columns([3, 2])
+with left:
+    if n:
+        s = seq.sort_values("gun", ascending=False)
+        s["tarih"] = s["time_utc"].dt.strftime("%Y-%m-%d %H:%M")
+        s["log_gun"] = np.log10(s["gun"].clip(lower=0.01))
+        fig = px.scatter_map(s, lat="latitude", lon="longitude", color="log_gun",
+                             color_continuous_scale=SEQ_BLUE[::-1], size="magnitude", size_max=10,
+                             hover_data={"tarih": True, "magnitude": ":.1f", "gun": ":.1f",
+                                         "log_gun": False, "latitude": False, "longitude": False},
+                             labels={"magnitude": "Büyüklük", "gun": "Ana şoktan sonra (gün)", "tarih": "Tarih"})
+        ticks = [v for v in [-2, -1, 0, 1, 2, 3] if v <= s["log_gun"].max() + 0.5]
+        fig.update_coloraxes(colorbar=dict(title="Gün", tickvals=ticks,
+                                           ticktext=[f"{10 ** v:g}" for v in ticks]))
+        fig.add_scattermap(lat=[main.latitude], lon=[main.longitude], mode="markers",
+                           marker=dict(size=18, color=PALETTE[7]), name=f"Ana şok M{main.magnitude:.1f}",
+                           hovertext=f"Ana şok · {main.time_utc:%Y-%m-%d} · M{main.magnitude:.1f}", hoverinfo="text")
+        fig.update_layout(legend=dict(x=0.01, y=0.01))
+        st.plotly_chart(map_layout(fig, 480, zoom=6.2).update_layout(
+            map_center={"lat": main.latitude, "lon": main.longitude}), use_container_width=True)
+        st.caption("Koyu renk: ana şoka zamanca yakın artçılar. Açık renk: aylar sonraki artçılar.")
+    else:
+        st.info("Bu ana şokun M ≥ Mc artçısı bulunmuyor.")
+with right:
+    if n:
+        daily = seq[seq["gun"] <= 60].groupby(np.floor(seq["gun"]).astype(int)).size()
+        daily = daily.reindex(range(0, min(61, int(days) + 1)), fill_value=0)
+        fig = px.bar(x=daily.index, y=daily.values, labels={"x": "Ana şoktan sonraki gün", "y": "Artçı sayısı"},
+                     color_discrete_sequence=[PALETTE[0]], title="İlk 60 gün, günlük artçı sayısı")
+        st.plotly_chart(style(fig, 250, legend=False), use_container_width=True)
+    if fit.get("ok"):
+        edges = np.logspace(np.log10(0.01), np.log10(days), 25)
+        cnt, _ = np.histogram(seq["gun"], edges)
+        mid = np.sqrt(edges[:-1] * edges[1:])
+        rate = cnt / np.diff(edges)
+        ok = cnt > 0
+        fig = go.Figure()
+        fig.add_scatter(x=mid[ok], y=rate[ok], mode="markers", name="Gözlenen",
+                        marker=dict(color=PALETTE[0], size=8))
+        tt = np.logspace(np.log10(0.01), np.log10(days), 100)
+        fig.add_scatter(x=tt, y=omori_rate(tt, fit["K"], fit["c"], fit["p"]), mode="lines",
+                        name=f"Omori uyumu (p={fit['p']:.2f})", line=dict(color=PALETTE[1], width=2))
+        fig.update_xaxes(type="log", title="Ana şoktan sonraki süre (gün, log)")
+        fig.update_yaxes(type="log", title="Artçı / gün (log)")
+        fig.update_layout(title="Omori yasası: n(t) = K / (t + c)^p")
+        st.plotly_chart(style(fig, 300), use_container_width=True)
+    elif n:
+        st.caption("Omori uyumu için en az 20 artçı gerekiyor.")
+
+# ------------------------------------------------------------------ Genel örüntüler
+st.header("Tüm katalogdaki genel örüntüler")
+c1, c2 = st.columns(2)
+with c1:
+    g, a, alpha = productivity_fit(ms)
+    fig = go.Figure()
+    fig.add_scatter(x=g["bin"] + 0.25, y=g["ortalama_artci"], mode="markers", name="Gözlenen ortalama",
+                    marker=dict(color=PALETTE[0], size=10),
+                    customdata=g["n"], hovertemplate="M %{x:.2f} · ort. %{y:.1f} artçı · %{customdata} ana şok")
+    xx = np.linspace(3.5, 8, 50)
+    fig.add_scatter(x=xx, y=10 ** (a + alpha * xx), mode="lines", name=f"log N = {a:.2f} + {alpha:.2f}·M",
+                    line=dict(color=PALETTE[1], width=2))
+    fig.update_yaxes(type="log", title="Ortalama artçı sayısı (log)")
+    fig.update_xaxes(title="Ana şok büyüklüğü")
+    fig.update_layout(title="Üretkenlik: büyüklük arttıkça artçı sayısı")
+    st.plotly_chart(style(fig, 380), use_container_width=True)
+    st.markdown(f"Büyüklükteki **1 birimlik artış**, ortalama artçı sayısını yaklaşık **{10 ** alpha:.0f} katına** "
+                f"çıkarıyor (α = {alpha:.2f}). Literatürde α genellikle 0.8–1.0 aralığında raporlanır.")
+with c2:
+    b5 = ms[(ms["magnitude"] >= 5.0) & (ms["artci_sayisi"] > 0)]
+    fig = px.histogram(b5, x="bath_farki", nbins=20, color_discrete_sequence=[PALETTE[0]],
+                       labels={"bath_farki": "ΔM = ana şok − en büyük artçı"})
+    ymax = np.histogram(b5["bath_farki"], bins=20)[0].max() * 1.1
+    fig.update_traces(showlegend=False)
+    fig.add_scatter(x=[b5["bath_farki"].mean()] * 2, y=[0, ymax], mode="lines",
+                    line=dict(color=PALETTE[1], width=2), name=f"Bu verinin ortalaması: {b5['bath_farki'].mean():.2f}")
+    fig.add_scatter(x=[1.2, 1.2], y=[0, ymax], mode="lines", line=dict(color="#191919", width=2, dash="dot"),
+                    name="Båth yasası: 1.2")
+    fig.update_yaxes(title="Ana şok sayısı")
+    fig.update_layout(title="Båth yasası (M ≥ 5 ana şoklar)", bargap=0.05)
+    st.plotly_chart(style(fig, 380), use_container_width=True)
+    st.markdown(f"M ≥ 5 olan {len(b5)} ana şokta en büyük artçı, ana şoktan ortalama **{b5['bath_farki'].mean():.2f}** "
+                "birim küçük. Küçük ana şoklar dahil edilmedi: M3.5'lik bir ana şokun artçıları Mc = 3.2 sınırı "
+                "nedeniyle en fazla 0.3 küçük olabilir ve bu, ortalamayı yapay olarak düşürür.")
+
+st.subheader("Artçıları çıkarmak katalogu nasıl değiştiriyor?")
+y = df.groupby("yil").size().rename("Tüm depremler").to_frame()
+y["Sadece ana şoklar"] = ms.groupby("yil").size()
+y = y.reset_index().melt(id_vars="yil", var_name="Seri", value_name="Sayı")
+fig = px.line(y, x="yil", y="Sayı", color="Seri", markers=True, color_discrete_sequence=PALETTE,
+              labels={"yil": "Yıl", "Sayı": "Deprem sayısı"})
+fig.update_traces(line_width=2, marker_size=8)
+st.plotly_chart(style(fig, 340), use_container_width=True)
+st.caption("Artçılar çıkarıldığında büyük deprem yıllarındaki (ör. 1999 Gölcük-Düzce, 2011 Van, 2023 "
+           "Kahramanmaraş) zirveler büyük ölçüde kayboluyor. Bu yüzden kümeleme ve birliktelik kuralları ana şoklar üzerinde yapıldı.")

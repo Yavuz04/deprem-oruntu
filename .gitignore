@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+
+# AFAD'dan çalışma anında üretilen yerel arşiv ve durum (her ortam kendi kurar)
+data/raw/afad_arsiv.parquet
+data/raw/afad_durum.json
+
+# yerel sırlar / editör
+.streamlit/secrets.toml
+.env
+.vscode/
+.idea/

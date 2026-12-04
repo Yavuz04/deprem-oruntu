@@ -1,0 +1,63 @@
+{
+  "kaynak": "USGS + EMSC + ISC birleşik Türkiye kataloğu",
+  "olusturma": "2026-12-04T19:20:58",
+  "ilk_olay": "1990-01-01 02:47:41.250000+00:00",
+  "son_olay": "2026-09-09 16:39:16.010000+00:00",
+  "mc": 3.2,
+  "b_degeri": 1.0816251052462313,
+  "b_hata": 0.004752643982211098,
+  "sabit_derinlik_orani": 0.35833316541398835,
+  "n_ham": 84080,
+  "n_temiz": 49627,
+  "adimlar": [
+    {
+      "adım": "Eksik değer",
+      "açıklama": "Zaman, koordinat veya büyüklüğü boş olan kayıtlar silindi",
+      "önce": 84080,
+      "sonra": 84080,
+      "silinen": 0
+    },
+    {
+      "adım": "Aynı kimlik",
+      "açıklama": "Aynı olay kimliğiyle iki kez gelen kayıtlar silindi",
+      "önce": 84080,
+      "sonra": 84080,
+      "silinen": 0
+    },
+    {
+      "adım": "Bölge filtresi",
+      "açıklama": "Enlem 35.0-43.0°, boylam 25.0-45.5° dışı silindi",
+      "önce": 84080,
+      "sonra": 84080,
+      "silinen": 0
+    },
+    {
+      "adım": "Derinlik",
+      "açıklama": "200 km'den derin (bölge için fiziksel olarak şüpheli) kayıtlar silindi",
+      "önce": 84080,
+      "sonra": 84065,
+      "silinen": 15
+    },
+    {
+      "adım": "Yakın tekrar",
+      "açıklama": "10 sn, 15 km ve 0.5 büyüklük içinde tekrar eden kayıtlar (farklı kurumların aynı olayı) silindi",
+      "önce": 84065,
+      "sonra": 83941,
+      "silinen": 124
+    },
+    {
+      "adım": "Tamamlanmışlık (Mc)",
+      "açıklama": "Mc = 3.2; altındaki (eksik kaydedilmiş) depremler analizden çıkarıldı",
+      "önce": 83941,
+      "sonra": 49627,
+      "silinen": 34314
+    }
+  ],
+  "varsayilan_eps_km": 15.0,
+  "varsayilan_min_samples": 20,
+  "olay_turu_sayilari": {
+    "Artçı": 25120,
+    "Ana şok": 15601,
+    "Öncü": 8906
+  }
+}
