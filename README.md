@@ -7,6 +7,8 @@ Veri Madenciliği dersi final projesi. Türkiye ve yakın çevresinde 1990'dan b
 2. **Artçı analizi:** Gardner-Knopoff ile ana şok/artçı ayrımı, Omori, Båth ve üretkenlik yasaları
 3. **Birliktelik kuralları:** Ana şok özelliklerinden FP-Growth ile kural çıkarma, ki-kare ile doğrulama
 
+**Canlı site:** https://deprem-oruntu.streamlit.app
+
 ## Kurulum ve çalıştırma
 
 Python 3.10 veya üstü gerekir.
