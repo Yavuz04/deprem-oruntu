@@ -301,6 +301,18 @@ def backfill(progress=None, path=ARCHIVE) -> pd.DataFrame:
     return df
 
 
+def _changed(old: pd.DataFrame, new: pd.DataFrame) -> bool:
+    """İki arşiv içerik olarak farklı mı? (zaman sütununun birimi us/ns farklı olabilir, ona bakılmaz)"""
+    if len(old) != len(new) or list(old.columns) != list(new.columns):
+        return True
+    try:
+        a = old.reset_index(drop=True)
+        b = new.reset_index(drop=True).astype(a.dtypes.to_dict())
+        return not a.equals(b)
+    except (TypeError, ValueError):
+        return True
+
+
 def update(path=ARCHIVE) -> dict:
     """Artımlı güncelleme: son kayıttan bu yana gelen depremleri ekler. Kaç yeni deprem geldiğini döndürür."""
     with _lock:
@@ -311,8 +323,11 @@ def update(path=ARCHIVE) -> dict:
     new = fetch(start, now)
     n_before = len(old)
     merged = _merge(old, new)
-    with _lock:
-        merged.to_parquet(path, index=False)
+    # Yalnızca gerçekten değiştiyse yaz: site analizleri dosyanın değişme zamanına göre yeniden hesaplıyor,
+    # gereksiz yazma her 10 dakikada bir tüm analizin boşuna baştan yapılmasına yol açıyordu.
+    if _changed(old, merged):
+        with _lock:
+            merged.to_parquet(path, index=False)
     info = {"son_guncelleme": _now_iso(),
             "son_yeni_kayit": int(len(merged) - n_before)}
     _save_state(info)

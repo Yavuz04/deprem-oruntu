@@ -72,12 +72,17 @@ with c1:
                "verdiği büyüklük kullanıldı; ölçekleri tek bir Mw'ye dönüştürmek geliştirme önerisi olarak bırakıldı.")
 with c2:
     st.subheader("Derinlik dağılımı")
-    d = df[df["depth_km"] <= 60].copy()
-    d["derinlik_turu"] = np.where(d["fixed_depth"], "Sabitlenmiş derinlik (0/5/10/33 km)", "Çözülmüş derinlik")
-    fig = px.histogram(d, x="depth_km", color="derinlik_turu", nbins=60,
-                       color_discrete_sequence=[PALETTE[0], PALETTE[1]],
-                       labels={"depth_km": "Derinlik (km)", "derinlik_turu": ""})
-    fig.update_layout(bargap=0.05)
+    # Histogram sunucuda hesaplanıyor: önceden ~45 bin derinlik değeri tarayıcıya gönderilip orada sayılıyordu
+    d = df[df["depth_km"] <= 60]
+    edges = np.arange(0, 61, 1.0)
+    fig = go.Figure()
+    for fixed, name, color in [(True, "Sabitlenmiş derinlik (0/5/10/33 km)", PALETTE[0]),
+                               (False, "Çözülmüş derinlik", PALETTE[1])]:
+        counts, _ = np.histogram(d.loc[d["fixed_depth"] == fixed, "depth_km"], bins=edges)
+        fig.add_bar(x=edges[:-1] + 0.5, y=counts, width=0.95, name=name, marker_color=color,
+                    hovertemplate="%{x:.0f} km: %{y:,} deprem<extra></extra>")
+    fig.update_layout(barmode="stack")
+    fig.update_xaxes(title="Derinlik (km)")
     fig.update_yaxes(title="Deprem sayısı")
     st.plotly_chart(style(fig, 320), width="stretch")
     st.caption(f"Depremlerin %{meta['sabit_derinlik_orani'] * 100:.0f} kadarı tam 0, 5, 10 veya 33 km'de. Bunlar "
@@ -94,5 +99,6 @@ st.markdown(
 cols = ["time_utc", "latitude", "longitude", "depth_km", "magnitude", "mag_group", "mevsim", "gun_dilimi",
         "donem", "derinlik_sinifi", "buyukluk_sinifi", "olay_turu"]
 st.dataframe(df[cols].tail(200).iloc[::-1], hide_index=True, width="stretch", height=300)
-st.download_button("Temizlenmiş veriyi CSV olarak indir", df[cols].to_csv(index=False).encode("utf-8"),
-                   file_name="temiz_deprem_katalogu.csv", mime="text/csv")
+# CSV yalnızca düğmeye basılınca üretilir (önceden her sayfa açılışında ~50 bin satır CSV'ye çevriliyordu)
+st.download_button("Temizlenmiş veriyi CSV olarak indir", lambda: df[cols].to_csv(index=False).encode("utf-8"),
+                   file_name="temiz_deprem_katalogu.csv", mime="text/csv", on_click="ignore")

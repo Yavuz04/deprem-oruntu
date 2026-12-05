@@ -24,7 +24,9 @@ c5.metric("b-değeri", f"{meta['b_degeri']:.2f}", help="Gutenberg-Richter: log N
 left, right = st.columns([3, 2])
 with left:
     st.subheader("M ≥ 4 depremler")
-    big = df[df["magnitude"] >= 4].copy()
+    big = df.loc[df["magnitude"] >= 4, ["time_utc", "latitude", "longitude", "magnitude", "depth_km", "olay_turu"]]
+    # Tarayıcıya giden veri küçülsün: koordinatta 3 ondalık ≈ 100 m, derinlik tam sayı yeterli
+    big = big.round({"latitude": 3, "longitude": 3, "magnitude": 1, "depth_km": 0})
     big["tarih"] = big["time_utc"].dt.strftime("%Y-%m-%d")
     fig = px.scatter_map(big, lat="latitude", lon="longitude", color="olay_turu", size="magnitude",
                          size_max=12, opacity=0.75, category_orders={"olay_turu": ["Ana şok", "Artçı", "Öncü"]},
