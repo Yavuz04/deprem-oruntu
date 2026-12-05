@@ -10,8 +10,7 @@ GITHUB = "https://github.com/Yavuz04/deprem-oruntu"
 
 st.set_page_config(
     page_title="Deprem Örüntü Madenciliği", page_icon="🌍", layout="wide",
-    menu_items={"About": "**Türkiye Deprem Verisinden Örüntü Madenciliği**\n\n"
-                         f"Veri Madenciliği dersi final projesi. Kaynak kod: {GITHUB}"},
+    menu_items={"About": f"**Türkiye Deprem Verisinden Örüntü Madenciliği**\n\nKaynak kod: {GITHUB}"},
 )
 
 pages = [
@@ -28,7 +27,6 @@ _, _, meta, _ = load_all()          # ilk açılışta AFAD arşivini kurar / g�
 render_data_status(meta)
 with st.sidebar:
     st.divider()
-    st.caption(":material/school: Veri Madenciliği dersi · final projesi\n\n"
-               "Sayfalardaki **Ders notu** kutuları kullanılan yöntemleri adım adım anlatır.\n\n"
+    st.caption("Sayfalardaki **Yöntem notu** kutuları kullanılan yöntemleri adım adım anlatır.\n\n"
                f"[Kaynak kod (GitHub)]({GITHUB})")
 nav.run()

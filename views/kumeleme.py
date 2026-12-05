@@ -118,7 +118,7 @@ def metrik_satiri(n_kume, gurultu, q, k_etiket="Küme sayısı", gurultu_help=No
     m1.metric(k_etiket, n_kume)
     m2.metric("Gürültü oranı", yuzde(gurultu), help=gurultu_help)
     m3.metric("Silhouette", sayi(q["silhouette"], 2), help="−1 ile 1 arası; yüksek olması iyi. Formülü "
-              "Karşılaştırma sekmesindeki ders notunda.")
+              "Karşılaştırma sekmesindeki yöntem notunda.")
     m4.metric("Davies-Bouldin", sayi(q["davies_bouldin"], 2), help="0 ve üstü; düşük olması iyi.")
 
 
@@ -178,7 +178,7 @@ def tab_dbscan():
 # ------------------------------------------------------------------ K-Means
 @st.cache_data(show_spinner=False)
 def kmeans_adimlari(data, k, seed, n=1500, iters=15):
-    """Lloyd algoritmasını adım adım çalıştırır (ders gösterimi için küçük bir örneklem üzerinde)."""
+    """Lloyd algoritmasını adım adım çalıştırır (gösterim için küçük bir örneklem üzerinde)."""
     sub = data.sample(min(n, len(data)), random_state=seed)
     lat0 = 39.0
     xy = to_xy_km(sub["latitude"].to_numpy(), sub["longitude"].to_numpy(), lat0)
@@ -210,7 +210,7 @@ def dirsek(data):
 
 
 def tab_kmeans():
-    """K-Means sonuçları, ders notu, adım adım gösterim ve k seçimi."""
+    """K-Means sonuçları, yöntem notu, adım adım gösterim ve k seçimi."""
     with ders_notu("K-Means nasıl çalışır?"):
         st.markdown(
             "**K-Means**, veriyi önceden verilen **k** sayıda kümeye ayırır. Her küme bir **merkez** (ortalama, "

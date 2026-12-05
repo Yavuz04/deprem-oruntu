@@ -1,6 +1,6 @@
 # Türkiye Deprem Verisinden Örüntü Madenciliği
 
-Veri Madenciliği dersi final projesi. Türkiye ve yakın çevresinde 1990'dan bu yana kaydedilen depremlerde üç tür
+Türkiye ve yakın çevresinde 1990'dan bu yana kaydedilen depremlerde üç tür
 örüntü arayan, verisini **AFAD'dan canlı olarak çeken** etkileşimli bir Streamlit sitesi:
 
 1. **Mekânsal kümeleme:** DBSCAN (haversine mesafe) ile deprem bölgeleri, K-Means ile karşılaştırma

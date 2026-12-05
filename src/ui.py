@@ -270,8 +270,8 @@ def source_note(meta: dict):
 
 
 def ders_notu(baslik: str, govde: str | None = None, expanded: bool = False):
-    """Ders konusunu anlatan katlanır kutu. govde verilmezse içine yazılmak üzere döndürülür."""
-    box = st.expander(f":material/school: Ders notu: {baslik}", expanded=expanded)
+    """Kullanılan yöntemi anlatan katlanır kutu. govde verilmezse içine yazılmak üzere döndürülür."""
+    box = st.expander(f":material/menu_book: Yöntem notu: {baslik}", expanded=expanded)
     if govde:
         box.markdown(govde)
     return box

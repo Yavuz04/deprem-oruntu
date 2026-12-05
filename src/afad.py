@@ -99,7 +99,7 @@ def _ssl_message(e: Exception) -> str:
 # ---------------------------------------------------------------- düşük seviye istek
 def _get(params: dict, retries: int = 3) -> list[dict]:
     url = FILTER_URL + "?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={"User-Agent": "deprem-oruntu-ogrenci-projesi",
+    req = urllib.request.Request(url, headers={"User-Agent": "deprem-oruntu",
                                                "Accept": "application/json"})
     last = None
     for attempt in range(retries):
