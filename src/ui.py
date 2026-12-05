@@ -18,8 +18,89 @@ OTHER = "#9aa4b2"     # "Diğer kümeler"
 NOISE = "#d5d9df"     # gürültü noktaları
 TEXT2 = "#666666"
 SEQ_BLUE = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
-MAP_STYLE = os.environ.get("MAP_STYLE", "carto-positron")
-MAP_CENTER = {"lat": 39.0, "lon": 35.0}
+# Etiketsiz altlık: hazır altlıkların ülke adları İngilizce ("TURKEY", "SYRIA"). Yer adlarını aşağıda Türkçe ekliyoruz.
+MAP_STYLE = os.environ.get("MAP_STYLE", "carto-positron-nolabels")
+MAP_CENTER = {"lat": 39.0, "lon": 35.25}
+
+# Haritalara eklenen Türkçe yer adları
+MAJOR_CITIES = ["İstanbul", "Ankara", "İzmir", "Bursa", "Antalya", "Adana", "Konya", "Kayseri", "Samsun",
+                "Trabzon", "Erzurum", "Van", "Diyarbakır", "Malatya", "Kahramanmaraş", "Hatay", "Denizli", "Sivas"]
+REGION_LABELS = {"Karadeniz": (42.7, 34.5), "Akdeniz": (34.9, 30.5), "Ege Denizi": (38.9, 25.4),
+                 "Suriye": (35.4, 38.6), "Irak": (36.0, 43.4), "İran": (38.3, 45.6), "Gürcistan": (42.0, 43.6),
+                 "Ermenistan": (40.5, 44.9), "Bulgaristan": (42.5, 26.2), "Yunanistan": (40.4, 22.5),
+                 "Kıbrıs": (35.05, 33.3)}
+
+
+# ---------------------------------------------------------------- Türkçe sayı biçimi
+def sayi(x, nd: int = 2) -> str:
+    """Türkçe ondalık biçim: 1234.5 -> '1.234,50'. NaN için '–'."""
+    try:
+        if x is None or pd.isna(x):
+            return "–"
+    except (TypeError, ValueError):
+        pass
+    s = f"{float(x):,.{nd}f}"
+    return s.replace(",", "\0").replace(".", ",").replace("\0", ".")
+
+
+def tam(n) -> str:
+    """Binlik ayraçlı tam sayı: 49745 -> '49.745'."""
+    return sayi(n, 0)
+
+
+def yuzde(x, nd: int = 0) -> str:
+    """0.37 -> '%37'."""
+    return "%" + sayi(x * 100, nd)
+
+
+def tablo(df: pd.DataFrame, nd: int | dict = 2):
+    """Tabloyu Türkçe sayı biçimiyle gösterir (sıralama sayısal değerlerle çalışmaya devam eder).
+    nd: tüm ondalık sütunlar için basamak sayısı ya da {sütun: basamak}."""
+    num = df.select_dtypes("number").columns
+    if isinstance(nd, dict):
+        fmt = {c: (lambda v, k=nd.get(c, 0 if pd.api.types.is_integer_dtype(df[c]) else 2): sayi(v, k)) for c in num}
+    else:
+        fmt = {c: (lambda v, k=(0 if pd.api.types.is_integer_dtype(df[c]) else nd): sayi(v, k)) for c in num}
+    return df.style.format(fmt)
+
+
+# ---------------------------------------------------------------- Grafik araç çubuğu (Türkçe)
+_TR_LOCALE = {
+    "dictionary": {
+        "Autoscale": "Otomatik ölçekle", "Box Select": "Kutu ile seç", "Lasso Select": "Serbest seç",
+        "Compare data on hover": "Üzerine gelince karşılaştır", "Show closest data on hover": "En yakın veriyi göster",
+        "Double-click on legend to isolate one trace": "Tek seriyi görmek için açıklamaya çift tıklayın",
+        "Double-click to zoom back out": "Uzaklaşmak için çift tıklayın",
+        "Download plot": "Grafiği indir", "Download plot as a png": "PNG olarak indir",
+        "Pan": "Kaydır", "Produced with Plotly.js": "Plotly.js ile üretildi", "Reset": "Sıfırla",
+        "Reset axes": "Eksenleri sıfırla", "Reset view": "Görünümü sıfırla", "Reset views": "Görünümleri sıfırla",
+        "Toggle Spike Lines": "Kılavuz çizgilerini aç/kapa", "Zoom": "Yakınlaştır (alan seç)",
+        "Zoom in": "Yakınlaştır", "Zoom out": "Uzaklaştır", "Snapshot succeeded": "Görüntü alındı",
+        "Taking snapshot - this may take a few seconds": "Görüntü alınıyor, birkaç saniye sürebilir",
+        "lat:": "enlem:", "lon:": "boylam:", "trace": "seri",
+    },
+    "format": {
+        "days": ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"],
+        "shortDays": ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
+        "months": ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül",
+                   "Ekim", "Kasım", "Aralık"],
+        "shortMonths": ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"],
+        "date": "%d.%m.%Y", "decimal": ",", "thousands": ".",
+    },
+}
+PLOTLY_CONFIG = {
+    "locale": "tr", "locales": {"tr": _TR_LOCALE},
+    "displaylogo": False,
+    # Seçim araçları bu sitede bir işe yaramıyor; kalabalık yapmasın
+    "modeBarButtonsToRemove": ["select2d", "lasso2d", "toggleSpikelines", "hoverClosestCartesian",
+                               "hoverCompareCartesian"],
+    "toImageButtonOptions": {"format": "png", "scale": 2},
+}
+
+
+def chart(fig, key: str | None = None, **kwargs):
+    """Tüm grafikler bununla çizilir: tam genişlik + Türkçe araç çubuğu ve sayı biçimi."""
+    return st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG, key=key, **kwargs)
 
 
 DATA_MODE = os.environ.get("DATA_MODE", "canli")          # "canli" (AFAD) veya "cevrimdisi"
@@ -110,7 +191,8 @@ def render_data_status(meta: dict):
                        f"AFAD en fazla {UPDATE_MINUTES} dakikada bir sorgulanır.")
             if meta.get("hata"):
                 st.caption(f":orange[Son güncelleme başarısız, önceki veri gösteriliyor.]")
-            if st.button("Şimdi güncelle", icon=":material/refresh:", width="stretch"):
+            if st.button("Şimdi güncelle", icon=":material/refresh:", width="stretch",
+                         help="AFAD'a 10 dakikalık süreyi beklemeden hemen sor."):
                 refresh_now()
                 st.rerun()
         else:
@@ -128,7 +210,7 @@ def style(fig: go.Figure, height: int = 380, legend: bool = True) -> go.Figure:
         plot_bgcolor="#ffffff", paper_bgcolor="#ffffff",
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title=None) if legend else None,
         showlegend=legend, hoverlabel=dict(bgcolor="#ffffff", font_size=12),
-        colorway=PALETTE,
+        colorway=PALETTE, separators=",.",          # Türkçe: ondalık virgül, binlik nokta
     )
     if fig.layout.title.text:  # başlık ve lejant üst üste binmesin
         fig.update_layout(margin=dict(t=80), title=dict(x=0, xanchor="left", y=0.97, yanchor="top",
@@ -144,9 +226,26 @@ def style(fig: go.Figure, height: int = 380, legend: bool = True) -> go.Figure:
     return fig
 
 
-def map_layout(fig: go.Figure, height: int = 520, zoom: float = 4.6) -> go.Figure:
+def _place_labels(zoom: float) -> list[go.Scattermap]:
+    """Türkçe yer adları. Ülke ölçeğinde büyük şehirler, yakınlaştırılmış haritada tüm il merkezleri.
+    (Harita yazılarında boyut/renk nokta başına verilemediği için şehirler ve bölgeler ayrı katman.)"""
+    if zoom < 5.5:
+        names = MAJOR_CITIES
+    else:   # config.CITIES'in ilk bölümü il merkezleri, "Ege Denizi (Midilli)" gibi bölge adları hariç
+        names = [n for n in C.CITIES if "(" not in n and n not in REGION_LABELS and n not in
+                 ("Girit", "Kuzey Ege", "Doğu Akdeniz")]
+    layer = lambda pts, size, color: go.Scattermap(
+        lat=[p[1][0] for p in pts], lon=[p[1][1] for p in pts], text=[p[0] for p in pts], mode="text",
+        textfont=dict(size=size, color=color), hoverinfo="skip", showlegend=False, name="Yer adları")
+    return [layer([(n, C.CITIES[n]) for n in names], 11, "#4a4f57"),
+            layer(list(REGION_LABELS.items()), 12, "#8b95a3")]
+
+
+def map_layout(fig: go.Figure, height: int = 520, zoom: float = 4.3, labels: bool = True) -> go.Figure:
+    if labels:
+        fig.add_traces(_place_labels(zoom))
     fig.update_layout(map=dict(style=MAP_STYLE, center=MAP_CENTER, zoom=zoom),
-                      height=height, margin=dict(l=0, r=0, t=0, b=0),
+                      height=height, margin=dict(l=0, r=0, t=0, b=0), separators=",.",
                       legend=dict(bgcolor="rgba(255,255,255,0.85)", x=0.01, y=0.99, title=None))
     return fig
 
@@ -165,5 +264,14 @@ def cluster_colors(names_by_size: list[str], noise_name: str, top_n: int = 8, co
 
 
 def source_note(meta: dict):
-    st.caption(f"Veri: {meta['kaynak']} · {meta['ilk_olay'][:10]} – {meta['son_olay'][:10]} · "
-               f"M ≥ {meta['mc']:.1f} · {meta['n_temiz']:,} deprem".replace(",", "."))
+    d = lambda s: pd.Timestamp(s[:10]).strftime("%d.%m.%Y")
+    st.caption(f"Veri: {meta['kaynak']} · {d(meta['ilk_olay'])} – {d(meta['son_olay'])} · "
+               f"M ≥ {sayi(meta['mc'], 1)} · {tam(meta['n_temiz'])} deprem")
+
+
+def ders_notu(baslik: str, govde: str | None = None, expanded: bool = False):
+    """Ders konusunu anlatan katlanır kutu. govde verilmezse içine yazılmak üzere döndürülür."""
+    box = st.expander(f":material/school: Ders notu: {baslik}", expanded=expanded)
+    if govde:
+        box.markdown(govde)
+    return box

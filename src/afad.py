@@ -360,7 +360,7 @@ def load_catalog(path=ARCHIVE, gap_cache=None) -> tuple[pd.DataFrame, str]:
         try:
             g = emsc.gap(cat_end, first, EMSC_GAP, fallback=gap_cache)
             parts.append(g)
-            name += f" + EMSC ({_d(cat_end)} → {_d(first)}; {len(g)} deprem)"   # virgül değil: source_note virgülü noktaya çevirir
+            name += f" + EMSC ({_d(cat_end)} → {_d(first)}; {len(g)} deprem)"
         except emsc.EmscError:
             name += f" + eksik dönem ({_d(cat_end)} → {_d(first)}; EMSC'ye ulaşılamadı)"
     parts.append(afad)

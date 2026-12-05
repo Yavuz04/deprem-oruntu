@@ -6,7 +6,7 @@ import streamlit as st
 from src import afad
 from src.clustering import NOISE
 from src.live import aftershock_link, assign_region, expectations, mag_class, region_history
-from src.ui import PALETTE, load_all, map_layout
+from src.ui import PALETTE, chart, load_all, map_layout, sayi, tablo, yuzde
 
 df, ms, meta, _ = load_all()
 
@@ -24,7 +24,8 @@ if meta.get("mod") != "canli":
 c1, c2, c3 = st.columns([2, 2, 1])
 hours = c1.select_slider("Zaman aralığı", options=[6, 12, 24, 48, 72, 168], value=24,
                          format_func=lambda h: f"Son {h} saat" if h < 168 else "Son 7 gün")
-minmag = c2.slider("En küçük büyüklük", 0.0, 4.0, 1.5, 0.5)
+minmag = c2.slider("En küçük büyüklük", 0.0, 4.0, 1.5, 0.5, format="%.1f",
+                   help="Bu büyüklüğün altındaki depremler listede gösterilmez.")
 auto = c3.toggle("Otomatik yenile", value=True, help="Açıkken liste her dakika AFAD'dan yenilenir.")
 
 
@@ -53,26 +54,27 @@ def panel():
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Deprem", len(ev))
     big = ev.loc[ev["magnitude"].idxmax()]
-    m2.metric("En büyük", f"M{big.magnitude:.1f}", help=f"{big.yer}")
-    m3.metric("Muhtemel artçı oranı", f"%{(ev['durum'] == 'Muhtemel artçı').mean() * 100:.0f}")
+    m2.metric("En büyük", f"M{sayi(big.magnitude, 1)}", help=f"{big.yer}")
+    m3.metric("Muhtemel artçı oranı", yuzde((ev["durum"] == "Muhtemel artçı").mean()),
+              help="Gardner-Knopoff penceresine göre yakın zamandaki daha büyük bir depremin artçısı olabilecekler.")
     m4.metric("M ≥ 4", int((ev["magnitude"] >= 4).sum()))
 
     # ---- Öne çıkan deprem: aralıktaki en büyük
     tab, a, alpha = expectations(ms)
     reg = region_history(ms, big.bolge) if big.bolge != NOISE else {}
     with st.container(border=True):
-        st.markdown(f"#### Öne çıkan: M{big.magnitude:.1f} · {big.yer} · {big.zaman:%d.%m.%Y %H:%M}")
-        lines = [f"- **Derinlik:** {big.depth_km:.1f} km"]
+        st.markdown(f"#### Öne çıkan: M{sayi(big.magnitude, 1)} · {big.yer} · {big.zaman:%d.%m.%Y %H:%M}")
+        lines = [f"- **Derinlik:** {sayi(big.depth_km, 1)} km"]
         if big.bolge != NOISE and reg:
             lines.append(f"- **Bölge:** {big.bolge}. Bu bölgede 1990'dan beri {reg['ana_sok']} ana şok kaydedildi; "
-                         f"en büyüğü M{reg['en_buyuk']:.1f} ({reg['en_buyuk_tarih']}), "
+                         f"en büyüğü M{sayi(reg['en_buyuk'], 1)} ({reg['en_buyuk_tarih']}), "
                          f"{reg['m5_ustu']} tanesi M5 ve üstü, medyan derinlik {reg['medyan_derinlik']:.0f} km.")
         else:
             lines.append("- **Bölge:** Bilinen yoğun deprem bölgelerinin dışında (dağınık sismisite).")
         if big.durum == "Muhtemel artçı":
             lines.append(f"- **Muhtemelen artçı:** {big.ana_sok_zaman.tz_convert('Europe/Istanbul'):%d.%m.%Y} tarihli "
-                         f"M{big.ana_sok_m:.1f} depreminin penceresinde ({big.ana_soka_km:.0f} km, "
-                         f"{big.ana_soktan_gun:.1f} gün sonra).")
+                         f"M{sayi(big.ana_sok_m, 1)} depreminin penceresinde ({sayi(big.ana_soka_km, 0)} km, "
+                         f"{sayi(big.ana_soktan_gun, 1)} gün sonra).")
         else:
             lines.append("- **Bağımsız deprem:** Yakın zamanda, yakında daha büyük bir deprem yok; ana şok adayı.")
             if big.magnitude >= 3.5 and np.isfinite(alpha):
@@ -80,10 +82,10 @@ def panel():
                 if mc in tab.index:
                     p_many = tab.loc[mc].get("Çok artçı (10+)", 0)
                     p_none = tab.loc[mc].get("Artçı yok", 0)
-                    lines.append(f"- **Geçmiş örüntülere göre:** {mc} sınıfındaki ana şokların %{p_none * 100:.0f} "
-                                 f"kadarında hiç artçı (M ≥ {meta['mc']:.1f}) olmadı, %{p_many * 100:.0f} kadarında 10'dan "
-                                 f"fazla oldu. Üretkenlik ilişkisine göre beklenen ortalama artçı sayısı "
-                                 f"≈ {10 ** (a + alpha * big.magnitude):.0f}.")
+                    lines.append(f"- **Geçmiş örüntülere göre:** {mc} sınıfındaki ana şokların {yuzde(p_none)} "
+                                 f"kadarında hiç artçı (M ≥ {sayi(meta['mc'], 1)}) olmadı, {yuzde(p_many)} kadarında "
+                                 f"10'dan fazla oldu. Üretkenlik ilişkisine göre beklenen ortalama artçı sayısı "
+                                 f"≈ {sayi(10 ** (a + alpha * big.magnitude), 0)}.")
         st.markdown("\n".join(lines))
         st.caption("Bu bir tahmin değil; geçmiş katalogda aynı özellikteki depremlerde ne olduğunun özetidir.")
 
@@ -100,15 +102,13 @@ def panel():
                                          "bolge": True, "boyut": False, "latitude": False, "longitude": False},
                              labels={"magnitude": "Büyüklük", "depth_km": "Derinlik (km)", "saat": "Zaman",
                                      "yer": "Yer", "bolge": "Bölge", "durum": ""})
-        st.plotly_chart(map_layout(fig, 520), width="stretch", key=f"canli_harita")
+        chart(map_layout(fig, 520), key="canli_harita")
     with right:
         t = ev[["zaman", "yer", "magnitude", "depth_km", "bolge", "durum"]].copy()
         t["zaman"] = t["zaman"].dt.strftime("%d.%m %H:%M")
-        st.dataframe(t, hide_index=True, width="stretch", height=520,
-                     column_config={"zaman": "Zaman (TSİ)", "yer": "Yer",
-                                    "magnitude": st.column_config.NumberColumn("M", format="%.1f"),
-                                    "depth_km": st.column_config.NumberColumn("Derinlik", format="%.1f km"),
-                                    "bolge": "Bölge", "durum": "Durum"})
+        st.dataframe(tablo(t, {"magnitude": 1, "depth_km": 1}), hide_index=True, width="stretch", height=520,
+                     column_config={"zaman": "Zaman (TSİ)", "yer": "Yer", "magnitude": "M",
+                                    "depth_km": "Derinlik (km)", "bolge": "Bölge", "durum": "Durum"})
 
 
 panel()

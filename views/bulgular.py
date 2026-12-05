@@ -1,10 +1,11 @@
 import numpy as np
+import pandas as pd
 import streamlit as st
 
 from src.clustering import NOISE, quality_scores, run_kmeans
 from src.decluster import fit_omori, productivity_fit
 from src.rules import independence_check
-from src.ui import load_all, source_note
+from src.ui import load_all, sayi, source_note, yuzde
 
 df, ms, meta, _ = load_all()
 
@@ -75,18 +76,30 @@ def findings(df, ms):
 
 
 f = findings(df, ms)
-pct = lambda x: f"%{x * 100:.0f}"
+pct = yuzde
+
+st.header("Kullanılan veri madenciliği teknikleri")
+st.markdown("""
+| Görev | Teknik | Öğrenme türü | Ne bulundu? |
+|---|---|---|---|
+| Veri ön işleme | Temizleme, tekrar ayıklama, Mc ile indirgeme, ayrıklaştırma | – | Analize uygun, tutarlı katalog |
+| Kümeleme | **DBSCAN** (yoğunluk tabanlı), **K-Means** (bölümleme tabanlı) | Denetimsiz | Deprem bölgeleri (fay zonları) |
+| Küme değerlendirme | Silhouette, Davies-Bouldin, k-mesafe ve dirsek grafikleri | – | Parametre seçimi ve yöntem karşılaştırması |
+| Ön işleme (alan bilgisi) | Gardner-Knopoff ile artçı ayrıştırma | Kural tabanlı | Bağımsız ana şok kataloğu |
+| Birliktelik kuralları | **FP-Growth**; destek, güven, lift | Denetimsiz | Özellikler arası "eğer → ise" ilişkileri |
+| İstatistiksel doğrulama | Ki-kare bağımsızlık testi, Cramér V | – | Hangi kuralların tesadüf olmadığı |
+""")
 
 st.header("1 · Mekânsal örüntüler")
 regions = ", ".join(f"**{r}** ({n})" for r, n in f["top_regions"])
 st.markdown(
-    f"- DBSCAN (eps = {meta['varsayilan_eps_km']:.0f} km, min_samples = {meta['varsayilan_min_samples']}) ana şokları "
+    f"- DBSCAN (eps = {sayi(meta['varsayilan_eps_km'], 0)} km, min_samples = {meta['varsayilan_min_samples']}) ana şokları "
     f"**{f['n_clusters']} deprem bölgesine** ayırdı; ana şokların {pct(f['noise'])} kadarı hiçbir yoğun bölgeye ait "
     f"olmayan *dağınık sismisite* olarak kaldı.\n"
     f"- En çok ana şok içeren bölgeler: {regions}.\n"
     f"- Bölgeler Kuzey Anadolu Fayı, Doğu Anadolu Fayı, Batı Anadolu graben sistemi ve Helen/Kıbrıs yayları "
     "gibi bilinen tektonik yapılar boyunca uzanıyor.\n"
-    f"- Silhouette skoru K-Means için {f['sil_km']:.2f}, DBSCAN için {f['sil_db']:.2f}. Skor K-Means'i öne "
+    f"- Silhouette skoru K-Means için {sayi(f['sil_km'], 2)}, DBSCAN için {sayi(f['sil_db'], 2)}. Skor K-Means'i öne "
     "çıkarsa da bu, silhouette'in yuvarlak kümeleri ödüllendirmesinden kaynaklanıyor. Fay hatları gibi uzun "
     "kümelerde DBSCAN alan bilgisiyle daha tutarlı sonuç veriyor."
 )
@@ -97,30 +110,30 @@ pa = f["p_all"]
 st.markdown(
     f"- Mc üstündeki depremlerin **{pct(f['af_share'])}** kadarı bir ana şokun artçısı veya öncüsü. Yani katalog "
     "zamanda bağımsız olaylardan oluşmuyor; bu yüzden kümeleme ve kurallar ana şoklar üzerinde yapıldı.\n"
-    f"- **Üretkenlik:** Büyüklükte 1 birimlik artış ortalama artçı sayısını yaklaşık **{10 ** f['alpha']:.0f} kat** "
-    f"artırıyor (α = {f['alpha']:.2f}).\n"
+    f"- **Üretkenlik:** Büyüklükte 1 birimlik artış ortalama artçı sayısını yaklaşık **{sayi(10 ** f['alpha'], 0)} kat** "
+    f"artırıyor (α = {sayi(f['alpha'], 2)}).\n"
     f"- **Båth yasası:** M ≥ 5 olan {f['bath_n']} ana şokta en büyük artçı ana şoktan ortalama "
-    f"**{f['bath']:.2f}** birim küçük (literatür: ~1.2).\n"
-    + (f"- **Omori yasası:** {f['big'][0]} M{f['big'][1]:.1f} depreminin artçıları n(t) = K/(t+c)^p ile "
-       f"**p = {om['p']:.2f}** olacak şekilde azalıyor. " if om.get("ok") else "")
-    + (f"En az 50 artçısı olan {pa[1]} M ≥ 6 dizide p'nin medyanı **{pa[0]:.2f}** "
-       f"(çeyrekler arası {pa[2]:.2f}–{pa[3]:.2f}); "
-       "literatürde genellikle 0.9–1.5 arası." if pa else "")
+    f"**{sayi(f['bath'], 2)}** birim küçük (literatür: ~1,2).\n"
+    + (f"- **Omori yasası:** {pd.Timestamp(f['big'][0]).strftime('%d.%m.%Y')} M{sayi(f['big'][1], 1)} depreminin artçıları n(t) = K/(t+c)^p ile "
+       f"**p = {sayi(om['p'], 2)}** olacak şekilde azalıyor. " if om.get("ok") else "")
+    + (f"En az 50 artçısı olan {pa[1]} M ≥ 6 dizide p'nin medyanı **{sayi(pa[0], 2)}** "
+       f"(çeyrekler arası {sayi(pa[2], 2)}–{sayi(pa[3], 2)}); "
+       "literatürde genellikle 0,9–1,5 arası." if pa else "")
 )
 
 st.header("3 · Birliktelik kuralları")
 s, c, l, n_ac, n_a = f["r_mag"]
 s6, c6, l6, n6, na6 = f["r_mag6"]
-deep_txt = "; ".join(f"**Bölge={r} → Derin (>40 km)**: güven {cf:.2f}, lift {lf:.1f}" for r, cf, lf, _ in f["deep_regions"])
+deep_txt = "; ".join(f"**Bölge={r} → Derin (>40 km)**: güven {sayi(cf, 2)}, lift {sayi(lf, 1)}" for r, cf, lf, _ in f["deep_regions"])
 chi = f["chi_mag_af"]
 st.markdown(
-    f"- **Büyüklük=M5-5.9 → Çok artçı (10+)**: güven {c:.2f}, lift **{l:.0f}** ({n_ac}/{n_a} ana şok). "
-    f"M6+ için güven {c6:.2f}. Büyüklük ile artçı sınıfı arasındaki ilişki güçlü (Cramér's V = {chi['cramers_v']:.2f}).\n"
+    f"- **Büyüklük=M5-5.9 → Çok artçı (10+)**: güven {sayi(c, 2)}, lift **{sayi(l, 0)}** ({n_ac}/{n_a} ana şok). "
+    f"M6+ için güven {sayi(c6, 2)}. Büyüklük ile artçı sınıfı arasındaki ilişki güçlü (Cramér V = {sayi(chi['cramers_v'], 2)}).\n"
     f"- Derin depremler bölgeye bağlı: tüm ana şokların yalnızca {pct(f['deep_base'])} kadarı 40 km'den derin, "
     f"ama {deep_txt}. Bu bölgeler, Afrika levhasının Anadolu altına daldığı Helen ve Kıbrıs yaylarına karşılık "
     "geliyor. Yani kural madenciliği bilinen bir tektonik gerçeği veriden kendi başına buldu.\n"
     f"- **Mevsim** ve **gün dilimi** ile büyüklük arasında anlamlı ilişki bulunamadı (ki-kare p = "
-    f"{f['chi_season']:.2f} ve {f['chi_hour']:.2f}). \"Depremler gece/yazın daha büyük olur\" gibi "
+    f"{sayi(f['chi_season'], 2)} ve {sayi(f['chi_hour'], 2)}). \"Depremler gece/yazın daha büyük olur\" gibi "
     "inanışları veri desteklemiyor. Bu özniteliklerle çıkan kurallar tesadüfi."
 )
 

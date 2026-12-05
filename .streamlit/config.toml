@@ -10,3 +10,8 @@ headless = true
 
 [browser]
 gatherUsageStats = false
+
+[client]
+# Sağ üstteki İngilizce geliştirici menüsünü (Deploy, Rerun, Settings, Print...) gizler;
+# yalnızca st.set_page_config ile verilen "Hakkında" metni ve Streamlit Cloud öğeleri kalır.
+toolbarMode = "minimal"
