@@ -1,16 +1,18 @@
 import numpy as np
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
+from src.config import LAT_MAX, LAT_MIN, LON_MAX, LON_MIN
 from src.geo import nearest_place
 from src.ui import (EVENT_COLORS, EVENT_ORDER, T, chart, icon_rows, kpi_cards, load_all, map_layout, page_header,
                     panel_title, sayi, segment_bar, stat_strip, style, tam, yuzde)
 
 df, ms, meta, _ = load_all()
 t = T()   # oturumun teması (koyu / açık)
-HEAT_RADIUS = 10     # ısı katmanında bir hücrenin etki yarıçapı (piksel)
-HEAT_ZMAX = 35       # bu toplam log-ağırlıkta renk doyar; küçültmek haritayı daha "sıcak" yapar
+MAP_MIN_M = 4.0        # haritada gösterilen en küçük büyüklük (tüm katalog binlerce üst üste nokta olurdu)
+EDGE_FADE_DEG = 2.0    # katalog sınırına bu kadar dereceden yakın noktalar kenara doğru saydamlaşır
 
 page_header("Türkiye Deprem Verisinden Örüntü Madenciliği", "Genel bakış", meta)
 st.markdown(
@@ -29,27 +31,42 @@ left, right = st.columns([2.15, 1], gap="medium")
 with left:
     # ---- Harita paneli: en büyük deprem halkalarla işaretli, alt kenarda bilgi şeridi
     with st.container(key="glass_map"):
-        panel_title("Deprem yoğunluğu", "Belirgin bölgeler ana şokların yoğunlaştığı kuşaklar. Noktalar M ≥ 6 "
-                                        "depremler, halkalar katalogdaki en büyük deprem.")
-        # Isı katmanı: binlerce üst üste binen nokta yerine yoğunluk. Seyrek yerler şeffaf kaldığı için katalog
-        # kutusunun (enlem 35–43°, boylam 25–45,5°) düz kenarları görünmüyor, fay kuşakları öne çıkıyor.
-        # Ana şoklar kullanılıyor: artçı bulutları (ör. 2023) haritayı tek bir noktaya kilitlemesin.
-        # 0,1°'lik hücrelerde say, log ağırlık ver: tek tük depremler şeffaf kalır, yoğun kuşaklar doymadan parlar
-        cell = ms[["latitude", "longitude"]].mul(10).round().div(10)
-        dens = cell.groupby(["latitude", "longitude"]).size().rename("n").reset_index()
-        dens["w"] = np.log1p(dens["n"]).astype("float32")
-        fig = px.density_map(dens, lat="latitude", lon="longitude", z="w", radius=HEAT_RADIUS, opacity=0.9,
-                             color_continuous_scale=t.heat)
-        fig.update_traces(zmin=0, zmax=HEAT_ZMAX, hoverinfo="skip", hovertemplate=None)
-        fig.update_coloraxes(showscale=False)
-        # Büyük depremler tek tek: üzerine gelince ayrıntı
-        m = big[["time_utc", "latitude", "longitude", "magnitude", "depth_km", "olay_turu"]].copy()
+        panel_title(f"M ≥ {sayi(MAP_MIN_M, 0)} depremler",
+                    "Renk deprem türünü, nokta boyutu büyüklüğü gösterir. Halkalar katalogdaki en büyük deprem.")
+        m = df.loc[df["magnitude"] >= MAP_MIN_M, ["time_utc", "latitude", "longitude", "magnitude", "depth_km",
+                                                  "olay_turu"]].copy()
         m["tarih"] = m["time_utc"].dt.tz_convert("Europe/Istanbul").dt.strftime("%d.%m.%Y")
-        fig.add_scattermap(lat=m["latitude"], lon=m["longitude"], mode="markers", name="M ≥ 6 deprem",
-                           marker=dict(size=(m["magnitude"] - 5) * 6, color=t.ink, opacity=0.85),
-                           customdata=m[["tarih", "magnitude", "depth_km", "olay_turu"]],
-                           hovertemplate="%{customdata[0]} · M%{customdata[1]:.1f}<br>Derinlik %{customdata[2]:.0f} km"
-                                         " · %{customdata[3]}<extra></extra>")
+        # Katalog düz bir kutu (enlem 35–43°, boylam 25–45,5°): noktalar kutunun kenarında birden bitince
+        # Türkiye'nin çevresi dikdörtgen gibi görünüyordu. Kenara yaklaştıkça noktalar saydamlaşıyor; böylece
+        # sınır keskin bir çizgi değil, yumuşak bir geçiş oluyor. Analizler kutunun tamamını kullanmaya devam ediyor.
+        edge = np.minimum.reduce([m["latitude"] - LAT_MIN, LAT_MAX - m["latitude"],
+                                  m["longitude"] - LON_MIN, LON_MAX - m["longitude"]])
+        m["alpha"] = 0.95 * np.clip(edge / EDGE_FADE_DEG, 0, 1) ** 1.5
+        m = m[m["alpha"] > 0.02]
+        # Nokta boyutu: M4 4 px'ten başlar (daha küçüğünde renk seçilmiyordu), her büyüklük birimi +3 px
+        m["px"] = 4 + (m["magnitude"] - MAP_MIN_M) * 3
+        # Küçükler büyüklerin üstüne çizilir, büyük bir nokta küçükleri örtmesin
+        m = m.sort_values("magnitude", ascending=False)
+        # Çizim sırası: ana şoklar altta (her yere yayılırlar), artçılar onların çevresinde kümelendiği için
+        # üstte, en seyrek tür olan öncüler en üstte. Ters sıra pembeyi baskın yapıp diğer türleri örtüyordu.
+        # Her noktanın altında zemin renginde biraz daha büyük bir halka var: üst üste binen noktalar arasında
+        # ince bir boşluk kalır, renkler birbirine karışıp tek bir lekeye dönüşmez.
+        fig = go.Figure()
+        for kind in ["Ana şok", "Artçı", "Öncü"]:
+            k = m[m["olay_turu"] == kind]
+            # Lejant ayrı, tam renkli bir işaretle (noktaların saydamlığı lejanta geçmesin); aynı grup olduğu
+            # için lejanttan bir türe tıklamak o türün noktalarını ve halkalarını birlikte gizler
+            fig.add_scattermap(lat=[None], lon=[None], mode="markers", name=kind, legendgroup=kind,
+                               legendrank=EVENT_ORDER.index(kind), marker=dict(size=10, color=EVENT_COLORS[kind]))
+            fig.add_scattermap(lat=k["latitude"], lon=k["longitude"], mode="markers", legendgroup=kind,
+                               showlegend=False, hoverinfo="skip",
+                               marker=dict(size=k["px"] + 2.5, color=t.halo, opacity=k["alpha"]))
+            fig.add_scattermap(lat=k["latitude"], lon=k["longitude"], mode="markers", name=kind,
+                               legendgroup=kind, showlegend=False,
+                               marker=dict(size=k["px"], color=EVENT_COLORS[kind], opacity=k["alpha"]),
+                               customdata=k[["tarih", "magnitude", "depth_km"]],
+                               hovertemplate=f"{kind} · %{{customdata[0]}} · M%{{customdata[1]:.1f}}"
+                                             "<br>Derinlik %{customdata[2]:.0f} km<extra></extra>")
         # Merkez üssü halkaları (referanstaki odak gösterimi): dıştan içe açılan saydam halkalar
         for size, alpha in [(78, 0.08), (54, 0.14), (32, 0.24)]:
             fig.add_scattermap(lat=[top.latitude], lon=[top.longitude], mode="markers", hoverinfo="skip",
@@ -58,7 +75,9 @@ with left:
                            marker=dict(size=12, color=t.ink),
                            hovertext=f"En büyük deprem · {top_t:%d.%m.%Y} · M{sayi(top.magnitude, 1)}",
                            hoverinfo="text")
-        chart(map_layout(fig, 500).update_layout(showlegend=False), key="hero_map")
+        fig = map_layout(fig, 500)
+        fig.update_layout(legend=dict(orientation="h", x=0.01, y=0.99))
+        chart(fig, key="hero_map")
         stat_strip([
             ("Tarih (TSİ)", f"{top_t:%d.%m.%Y · %H:%M}"),
             ("Yakın yer", nearest_place(top.latitude, top.longitude)),

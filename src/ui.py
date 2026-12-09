@@ -28,7 +28,7 @@ MAP_CENTER = {"lat": 39.0, "lon": 35.25}
 _CSS = Path(__file__).with_name("style.css")
 _CSS_LIGHT = Path(__file__).with_name("style-light.css")
 
-# Temaya bağlı renkler. "seq" ve "heat" skalaları iki temada da "az → çok" sırasında: az olan zemine
+# Temaya bağlı renkler. "seq" skalası iki temada da "az → çok" sırasında: az olan zemine
 # yakın (geri planda), çok olan zemine en zıt renk. Böylece kullanan kod temadan bağımsız kalır.
 # Etiketsiz harita altlığı: hazır altlıkların ülke adları İngilizce; yer adlarını Türkçe biz ekliyoruz.
 TEMALAR = {
@@ -40,9 +40,7 @@ TEMALAR = {
         legend_bg="rgba(14,16,21,0.78)", line="rgba(255,255,255,0.08)",
         hover_bg="#1b1e26", hover_border="rgba(255,255,255,0.14)",
         seq=["#2a1424", "#4a1a3c", "#71205a", "#9c2a7a", "#c83a91", "#e5489c", "#ef7cb8", "#f6b0d5"],
-        heat=[(0, "rgba(229,72,156,0)"), (0.15, "rgba(113,32,90,0.5)"), (0.4, "#9c2a7a"), (0.7, "#e5489c"),
-              (0.92, "#f6b0d5"), (1, "#ffffff")],
-        ring="236,238,243", logo="assets/logo.svg",
+        ring="236,238,243", halo="#0b0d12", logo="assets/logo.svg",
     ),
     "acik": dict(
         ad="acik", ink="#1d2029", text="#3f4550", text2="#5b6270", surface="#ffffff",
@@ -52,19 +50,14 @@ TEMALAR = {
         legend_bg="rgba(255,255,255,0.88)", line="rgba(15,17,22,0.08)",
         hover_bg="#ffffff", hover_border="rgba(15,17,22,0.12)",
         seq=["#fbe6f1", "#f7c7e0", "#f09fca", "#e66fae", "#d9469a", "#c42f82", "#9c2a7a", "#71205a"],
-        heat=[(0, "rgba(229,72,156,0)"), (0.15, "rgba(240,159,202,0.45)"), (0.4, "#e66fae"), (0.7, "#c42f82"),
-              (0.92, "#71205a"), (1, "#4a1a3c")],
-        ring="196,47,130", logo="assets/logo-light.svg",
+        ring="196,47,130", halo="#ffffff", logo="assets/logo-light.svg",
     ),
 }
-TEMA_COOKIE = "dz_tema"
-
-
 def tema_adi() -> str:
-    """Bu oturumun teması: düğmeyle seçilen, yoksa tarayıcıdaki çerez, o da yoksa koyu."""
-    if "dz_tema" not in st.session_state:
-        st.session_state["dz_tema"] = "acik" if st.context.cookies.get(TEMA_COOKIE) == "acik" else "koyu"
-    return st.session_state["dz_tema"]
+    """Bu oturumun teması: Streamlit'in tarayıcıda o an uyguladığı tema (ilk çalışmadan itibaren biliniyor).
+    Sayfanın CSS'i ve grafikleri buna bağlı olduğu için Streamlit'in kendi bileşenleriyle hiç ayrışmaz.
+    İlk ziyarette cihazın ayarı, sonrasında Görünüm düğmesiyle seçilen tema."""
+    return "acik" if st.context.theme.type == "light" else "koyu"
 
 
 class _Tema(dict):
@@ -77,6 +70,7 @@ def T() -> _Tema:
     if os.environ.get("MAP_STYLE"):
         t["map_style"] = os.environ["MAP_STYLE"]
     return t
+
 
 # Haritalara eklenen Türkçe yer adları
 MAJOR_CITIES = ["İstanbul", "Ankara", "İzmir", "Bursa", "Antalya", "Adana", "Konya", "Kayseri", "Samsun",
@@ -367,40 +361,47 @@ def inject_css():
 _SAYFALAR = ["", "canli", "veri_on_isleme", "kumeleme", "artci", "kurallar", "bulgular"]
 
 # Streamlit kendi bileşenlerinin temasını (kaydırıcı, tablo...) tarayıcıda "stActiveTheme-<yol>-v2" anahtarında
-# tutar ve bunu koddan değiştirmenin resmi bir yolu yok. Bu betik seçimi oraya ve bir çereze yazar (çerezi
-# Python her çalışmada okuyabildiği için grafikler daha ilk çizimde doğru renkte olur). Ekrandaki tema seçimle
-# uyuşmuyorsa sayfayı bir kez yeniler. Anahtar biçimi requirements.txt'te sabitlenen Streamlit 1.68'e göre.
+# tutar ve bunu koddan değiştirmenin resmi bir yolu yok. Geçiş şöyle: seçim bu anahtara (her sayfa yolu için)
+# yazılır, ekran hedef temanın zemin rengiyle kısa bir solmayla örtülür ve sayfa yeniden açılır. Yeni açılışta
+# Streamlit hedef temayla başlar; CSS ve grafikler de tema_adi() üzerinden ona uyar. Geçiş sırasında sayfa
+# eski temada kalır, iki tema hiçbir an karışmaz. Anahtar biçimi requirements.txt'te sabitlenen Streamlit 1.68'e göre;
+# tarayıcı yazmayı engellerse sayfa eski temayla açılır (bozuk bir ara hâl oluşmaz).
 _TEMA_JS = """<script>(() => {
-  const ad = %(ad)s, want = %(want)s, pages = %(pages)s;
-  document.cookie = "%(cookie)s=" + ad + "; path=/; max-age=31536000; SameSite=Lax";
-  let base = location.pathname;
-  for (const p of pages) if (p && base.endsWith("/" + p)) { base = base.slice(0, -p.length); break; }
-  if (!base.endsWith("/")) base += "/";
-  for (const p of pages) localStorage.setItem(`stActiveTheme-${base + p}-v2`, JSON.stringify(want));
-  localStorage.setItem(`stActiveTheme-${location.pathname}-v2`, JSON.stringify(want));
-  const app = document.querySelector(".stApp") || document.body;
-  const rgb = (getComputedStyle(app).backgroundColor.match(/\\d+/g) || [0, 0, 0]).map(Number);
-  const isDark = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] < 128;
-  if (isDark !== (want === "Dark")) {
-    const last = Number(sessionStorage.getItem("dz_tema_yenile")) || 0;   // yenileme döngüsüne karşı kilit
-    if (Date.now() - last > 10000) { sessionStorage.setItem("dz_tema_yenile", String(Date.now())); location.reload(); }
-  }
+  const want = %(want)s, bg = %(bg)s, pages = %(pages)s;   /* istek no: %(nonce)s */
+  try {
+    let base = location.pathname;
+    for (const p of pages) if (p && base.endsWith("/" + p)) { base = base.slice(0, -p.length); break; }
+    if (!base.endsWith("/")) base += "/";
+    for (const p of pages) localStorage.setItem(`stActiveTheme-${base + p}-v2`, JSON.stringify(want));
+    localStorage.setItem(`stActiveTheme-${location.pathname}-v2`, JSON.stringify(want));
+  } catch (e) {}
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const veil = document.createElement("div");
+  veil.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none;opacity:0;background:" + bg
+    + (still ? "" : ";transition:opacity 160ms cubic-bezier(0.23,1,0.32,1)");
+  document.body.appendChild(veil);
+  requestAnimationFrame(() => requestAnimationFrame(() => { veil.style.opacity = "1"; }));
+  setTimeout(() => location.reload(), still ? 0 : 170);
 })();</script>"""
 
 
-def _tema_degisti():
-    st.session_state["dz_tema"] = st.session_state["dz_tema_secim"]
+def _tema_istendi():
+    st.session_state["dz_tema_istek"] = st.session_state["dz_tema_secim"]
 
 
 def tema_secici():
-    """Kenar çubuğundaki Koyu / Açık düğmesi + tarayıcıyla eşitleme."""
+    """Kenar çubuğundaki Koyu / Açık düğmesi. Seçim değişince sayfa hedef temada yeniden açılır."""
     ad = tema_adi()
     st.session_state.setdefault("dz_tema_secim", ad)
     st.segmented_control("Görünüm", ["koyu", "acik"], key="dz_tema_secim", required=True,
                          format_func=lambda k: ":material/dark_mode: Koyu" if k == "koyu"
-                         else ":material/light_mode: Açık", on_change=_tema_degisti, width="stretch")
-    st.html(_TEMA_JS % dict(ad=json.dumps(ad), want=json.dumps("Light" if ad == "acik" else "Dark"),
-                            pages=json.dumps(_SAYFALAR), cookie=TEMA_COOKIE), unsafe_allow_javascript=True)
+                         else ":material/light_mode: Açık", on_change=_tema_istendi, width="stretch")
+    istek = st.session_state.pop("dz_tema_istek", None)
+    if istek and istek != ad:
+        st.html(_TEMA_JS % dict(want=json.dumps("Light" if istek == "acik" else "Dark"),
+                                bg=json.dumps("#f4f5f8" if istek == "acik" else "#0b0d12"),
+                                pages=json.dumps(_SAYFALAR), nonce=time.time_ns()),
+                unsafe_allow_javascript=True)
 
 
 def page_header(title: str, eyebrow: str, meta: dict | None = None):
