@@ -1,9 +1,32 @@
+# Tasarım sistemi: koyu "cam panel" arayüz, magenta vurgu (src/style.css ile birlikte çalışır).
+# Renk değerleri src/ui.py içindeki sabitlerle aynı tutulmalı.
 [theme]
-base = "light"
-primaryColor = "#257de0"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f5f6f8"
-textColor = "#191919"
+base = "dark"
+primaryColor = "#e5489c"
+backgroundColor = "#0b0d12"
+secondaryBackgroundColor = "#171a21"
+textColor = "#eceef3"
+borderColor = "#262a33"
+linkColor = "#f07dbb"
+linkUnderline = false
+codeTextColor = "#f07dbb"
+codeBackgroundColor = "#1a1d24"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Inter"
+headingFontWeights = [700, 650, 600, 600, 600, 600]
+metricValueFontWeight = 600
+baseRadius = "12px"
+buttonRadius = "10px"
+showWidgetBorder = true
+showSidebarBorder = false
+dataframeHeaderBackgroundColor = "#14171d"
+dataframeBorderColor = "#232730"
+# Doğrulanmış koyu tema paleti (komşu renkler renk körlüğü testini geçiyor), sıra sabit
+chartCategoricalColors = ["#e5489c", "#e76624", "#00a888", "#d28e05", "#338ced", "#0aac23", "#9887ef", "#eb6263"]
+
+[theme.sidebar]
+backgroundColor = "#0e1015"
+secondaryBackgroundColor = "#181b22"
 
 [server]
 headless = true

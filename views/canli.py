@@ -6,11 +6,11 @@ import streamlit as st
 from src import afad
 from src.clustering import NOISE
 from src.live import aftershock_link, assign_region, expectations, mag_class, region_history
-from src.ui import PALETTE, chart, load_all, map_layout, sayi, tablo, yuzde
+from src.ui import EVENT_COLORS, chart, load_all, map_layout, page_header, sayi, tablo, yuzde
 
 df, ms, meta, _ = load_all()
 
-st.title("Canlı Takip")
+page_header("Canlı Takip", "Takip · AFAD son depremler")
 st.markdown(
     "AFAD'ın yayımladığı son depremler, geçmiş veride bulunan örüntülerle yorumlanıyor: her deprem hangi "
     "**deprem bölgesine** düşüyor, yakın zamandaki büyük bir depremin **artçısı** olabilir mi ve büyükse geçmiş "
@@ -62,7 +62,7 @@ def panel():
     # ---- Öne çıkan deprem: aralıktaki en büyük
     tab, a, alpha = expectations(ms)
     reg = region_history(ms, big.bolge) if big.bolge != NOISE else {}
-    with st.container(border=True):
+    with st.container(key="glass_featured"):
         st.markdown(f"#### Öne çıkan: M{sayi(big.magnitude, 1)} · {big.yer} · {big.zaman:%d.%m.%Y %H:%M}")
         lines = [f"- **Derinlik:** {sayi(big.depth_km, 1)} km"]
         if big.bolge != NOISE and reg:
@@ -96,7 +96,8 @@ def panel():
         mp["boyut"] = mp["magnitude"].clip(lower=1)
         fig = px.scatter_map(mp.iloc[::-1], lat="latitude", lon="longitude", color="durum", size="boyut",
                              size_max=16, opacity=0.85,
-                             color_discrete_map={"Bağımsız": PALETTE[0], "Muhtemel artçı": PALETTE[1]},
+                             color_discrete_map={"Bağımsız": EVENT_COLORS["Ana şok"],
+                                                 "Muhtemel artçı": EVENT_COLORS["Artçı"]},
                              category_orders={"durum": ["Bağımsız", "Muhtemel artçı"]},
                              hover_data={"saat": True, "yer": True, "magnitude": ":.1f", "depth_km": ":.1f",
                                          "bolge": True, "boyut": False, "latitude": False, "longitude": False},

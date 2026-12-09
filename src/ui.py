@@ -1,8 +1,10 @@
-"""Site genelinde ortak veri yükleme ve grafik yardımcıları."""
+"""Site genelinde ortak veri yükleme, tasarım sistemi ve grafik yardımcıları."""
+import html
 import json
 import os
 import threading
 import time
+from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -12,14 +14,27 @@ from . import afad
 from . import config as C
 from .pipeline import run_pipeline
 
-# Doğrulanmış kategorik palet (sabit sıra, döngüye girmez)
-PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
-OTHER = "#9aa4b2"     # "Diğer kümeler"
-NOISE = "#d5d9df"     # gürültü noktaları
-TEXT2 = "#666666"
-SEQ_BLUE = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
+# ---------------------------------------------------------------- Tasarım sistemi (koyu tema)
+# Değerler .streamlit/config.toml ve src/style.css ile aynı.
+# Kategorik palet koyu zemin (#15171d) için doğrulandı: komşu renkler renk körlüğü (CVD ΔE ≥ 11) ve normal
+# görüş (ΔE ≥ 17) testlerini geçiyor. Sıra sabit, döngüye girmez; 9. küme "Diğer" (gri) olur.
+PALETTE = ["#e5489c", "#e76624", "#00a888", "#d28e05", "#338ced", "#0aac23", "#9887ef", "#eb6263"]
+# Olay türleri haritada (tüm çiftler yan yana gelebilir) de ayırt edilsin diye ayrı doğrulanmış üçlü
+EVENT_COLORS = {"Ana şok": "#e5489c", "Artçı": "#338ced", "Öncü": "#d28e05"}
+EVENT_ORDER = ["Ana şok", "Artçı", "Öncü"]
+ACCENT = "#e5489c"
+OTHER = "#5b6272"     # "Diğer kümeler"
+NOISE = "#363b46"     # gürültü noktaları (zemine yakın, geri planda kalır)
+INK = "#eceef3"       # birincil metin / koyu zeminde vurgu çizgileri
+TEXT2 = "#a3a9b6"     # ikincil metin, kılavuz çizgileri
+SURFACE = "#111318"   # çubuklar arasındaki boşluk rengi (panel zemini)
+GRID = "rgba(255,255,255,0.06)"
+AXIS = "rgba(255,255,255,0.14)"
+# Sıralı (büyüklük) skala: tek ton magenta, koyudan (zemine yakın, "az") açığa ("çok")
+SEQ = ["#2a1424", "#4a1a3c", "#71205a", "#9c2a7a", "#c83a91", "#e5489c", "#ef7cb8", "#f6b0d5"]
 # Etiketsiz altlık: hazır altlıkların ülke adları İngilizce ("TURKEY", "SYRIA"). Yer adlarını aşağıda Türkçe ekliyoruz.
-MAP_STYLE = os.environ.get("MAP_STYLE", "carto-positron-nolabels")
+MAP_STYLE = os.environ.get("MAP_STYLE", "carto-darkmatter-nolabels")
+_CSS = Path(__file__).with_name("style.css")
 MAP_CENTER = {"lat": 39.0, "lon": 35.25}
 
 # Haritalara eklenen Türkçe yer adları
@@ -186,7 +201,7 @@ def render_data_status(meta: dict):
     with st.sidebar:
         if meta.get("mod") == "canli":
             d = meta.get("durum", {})
-            st.markdown(":green-badge[:material/sensors: Canlı · AFAD]")
+            st.html('<span class="dz-status live"><i></i>Canlı · AFAD</span>')
             st.caption(f"Son kontrol: {tsi(d.get('son_guncelleme'))}  \nSon deprem: {tsi(meta['son_olay'])}  \n"
                        f"AFAD en fazla {UPDATE_MINUTES} dakikada bir sorgulanır.")
             if meta.get("hata"):
@@ -197,28 +212,36 @@ def render_data_status(meta: dict):
                 st.rerun()
         else:
             label = "Yedek veri" if meta.get("mod") == "yedek" else "Çevrimdışı mod"
-            st.markdown(f":orange-badge[:material/cloud_off: {label}]")
+            st.html(f'<span class="dz-status off"><i></i>{label}</span>')
             st.caption(f"{meta['kaynak']}  \nSon deprem: {meta['son_olay'][:10]}")
             if meta.get("mod") == "yedek":
                 st.caption("AFAD'a ulaşılamadı. Site birkaç dakika sonra tekrar deneyecek.")
 
 
+FONT = "Inter, Segoe UI, sans-serif"
+HOVER = dict(bgcolor="#1b1e26", bordercolor="rgba(255,255,255,0.14)", font=dict(family=FONT, size=12, color=INK))
+MODEBAR = dict(bgcolor="rgba(0,0,0,0)", color="#6c7280", activecolor=ACCENT)
+
+
 def style(fig: go.Figure, height: int = 380, legend: bool = True) -> go.Figure:
+    """Grafiklerin ortak görünümü: şeffaf zemin (cam panelin üstünde durur), sessiz eksen ve kılavuzlar."""
     fig.update_layout(
         height=height, margin=dict(l=10, r=10, t=40, b=10),
-        font=dict(family="Inter, Segoe UI, sans-serif", size=13, color="#191919"),
-        plot_bgcolor="#ffffff", paper_bgcolor="#ffffff",
+        font=dict(family=FONT, size=13, color="#c9ced8"),
+        plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title=None) if legend else None,
-        showlegend=legend, hoverlabel=dict(bgcolor="#ffffff", font_size=12),
+        showlegend=legend, hoverlabel=HOVER, modebar=MODEBAR,
         colorway=PALETTE, separators=",.",          # Türkçe: ondalık virgül, binlik nokta
+        barcornerradius=4,                           # çubukların veri ucu yuvarlak, taban düz
     )
+    fig.update_coloraxes(colorbar=dict(outlinewidth=0, thickness=12, tickfont=dict(color=TEXT2)))
     if fig.layout.title.text:  # başlık ve lejant üst üste binmesin
         fig.update_layout(margin=dict(t=80), title=dict(x=0, xanchor="left", y=0.97, yanchor="top",
-                                                         font=dict(size=14)))
+                                                         font=dict(size=14, color=INK)))
         if legend:
             fig.update_layout(legend=dict(y=1.0, yanchor="bottom"))
-    fig.update_xaxes(showgrid=False, linecolor="#c9ced6", ticks="outside", tickcolor="#c9ced6")
-    fig.update_yaxes(gridcolor="#eceef1", zeroline=False, linecolor="#c9ced6")
+    fig.update_xaxes(showgrid=False, linecolor=AXIS, ticks="outside", tickcolor=AXIS, zeroline=False)
+    fig.update_yaxes(gridcolor=GRID, zeroline=False, linecolor=AXIS)
     if fig.layout.yaxis.type == "log":  # log eksende yalnızca 10'un kuvvetleri
         fig.update_yaxes(dtick=1)
     if fig.layout.xaxis.type == "log":
@@ -237,8 +260,8 @@ def _place_labels(zoom: float) -> list[go.Scattermap]:
     layer = lambda pts, size, color: go.Scattermap(
         lat=[p[1][0] for p in pts], lon=[p[1][1] for p in pts], text=[p[0] for p in pts], mode="text",
         textfont=dict(size=size, color=color), hoverinfo="skip", showlegend=False, name="Yer adları")
-    return [layer([(n, C.CITIES[n]) for n in names], 11, "#4a4f57"),
-            layer(list(REGION_LABELS.items()), 12, "#8b95a3")]
+    return [layer([(n, C.CITIES[n]) for n in names], 11, "#b4bac6"),
+            layer(list(REGION_LABELS.items()), 12, "#5f6675")]
 
 
 def map_layout(fig: go.Figure, height: int = 520, zoom: float = 4.3, labels: bool = True) -> go.Figure:
@@ -246,7 +269,12 @@ def map_layout(fig: go.Figure, height: int = 520, zoom: float = 4.3, labels: boo
         fig.add_traces(_place_labels(zoom))
     fig.update_layout(map=dict(style=MAP_STYLE, center=MAP_CENTER, zoom=zoom),
                       height=height, margin=dict(l=0, r=0, t=0, b=0), separators=",.",
-                      legend=dict(bgcolor="rgba(255,255,255,0.85)", x=0.01, y=0.99, title=None))
+                      paper_bgcolor=SURFACE, font=dict(family=FONT, color="#c9ced8"),
+                      hoverlabel=HOVER, modebar=MODEBAR,
+                      legend=dict(bgcolor="rgba(14,16,21,0.78)", bordercolor="rgba(255,255,255,0.08)",
+                                  borderwidth=1, font=dict(color=INK), x=0.01, y=0.99, title=None))
+    fig.update_coloraxes(colorbar=dict(outlinewidth=0, thickness=12, bgcolor="rgba(14,16,21,0.78)",
+                                       tickfont=dict(color=TEXT2), title_font_color=INK))
     return fig
 
 
@@ -263,10 +291,73 @@ def cluster_colors(names_by_size: list[str], noise_name: str, top_n: int = 8, co
     return colors
 
 
-def source_note(meta: dict):
+def _chips(meta: dict) -> str:
     d = lambda s: pd.Timestamp(s[:10]).strftime("%d.%m.%Y")
-    st.caption(f"Veri: {meta['kaynak']} · {d(meta['ilk_olay'])} – {d(meta['son_olay'])} · "
-               f"M ≥ {sayi(meta['mc'], 1)} · {tam(meta['n_temiz'])} deprem")
+    items = [("Veri", meta["kaynak"]), ("Dönem", f"{d(meta['ilk_olay'])} – {d(meta['son_olay'])}"),
+             ("Eşik", f"M ≥ {sayi(meta['mc'], 1)}"), ("Kayıt", f"{tam(meta['n_temiz'])} deprem")]
+    return "".join(f'<span class="dz-chip">{k} <b>{html.escape(str(v))}</b></span>' for k, v in items)
+
+
+def source_note(meta: dict):
+    st.html(f'<div class="dz-chips">{_chips(meta)}</div>')
+
+
+# ---------------------------------------------------------------- Arayüz bileşenleri
+def inject_css():
+    """Tasarım sisteminin CSS'ini sayfaya ekler (app.py her çalışmada bir kez çağırır)."""
+    st.html(f"<style>{_CSS.read_text(encoding='utf-8')}</style>")
+
+
+def page_header(title: str, eyebrow: str, meta: dict | None = None):
+    """Sayfa başlığı: üstte küçük bölüm etiketi, başlık ve veri kaynağı çipleri."""
+    chips = f'<div class="dz-chips">{_chips(meta)}</div>' if meta else ""
+    st.html(f'<p class="dz-eyebrow">{html.escape(eyebrow)}</p><h1 class="dz-title">{html.escape(title)}</h1>{chips}')
+
+
+def panel_title(title: str, sub: str | None = None):
+    """Cam panelin başlık satırı (referanstaki ◉ simgeli başlık)."""
+    sub_html = f'<p class="dz-panel-sub">{html.escape(sub)}</p>' if sub else ""
+    st.html(f'<div class="dz-panel-title"><span class="dz-dot"></span><div><h3>{html.escape(title)}</h3>'
+            f'{sub_html}</div></div>')
+
+
+def stat_strip(items: list[tuple[str, str]]):
+    """Haritanın alt kenarına binen yarı saydam bilgi şeridi. items: (etiket, değer)."""
+    cells = "".join(f"<div><span>{html.escape(k)}</span><strong>{html.escape(v)}</strong></div>" for k, v in items)
+    st.html(f'<div class="dz-strip">{cells}</div>')
+
+
+def kpi_cards(items: list[tuple[str, str, str]]):
+    """İkonlu büyük sayı kartları. items: (material ikon adı, etiket, değer)."""
+    cards = "".join(f'<div class="dz-kpi"><span class="dz-ico">{i}</span><div><span>{html.escape(k)}</span>'
+                    f'<strong class="dz-num">{html.escape(v)}</strong></div></div>' for i, k, v in items)
+    st.html(f'<div class="dz-kpis">{cards}</div>')
+
+
+def segment_bar(label: str, parts: list[tuple[str, int, str]], total_text: str):
+    """Parçalı oran çubuğu + lejant. parts: (ad, sayı, renk). Etiket rengi metin rengidir, seri rengi değil."""
+    def on(hex_color: str) -> str:
+        """Segment üstündeki yazı: WCAG göreli parlaklığa göre koyu ya da açık (sarı üstünde beyaz okunmaz)."""
+        r, g, b = (int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        lin = lambda v: v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+        lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+        return "#0b0d12" if (lum + 0.05) / 0.05 > 1.05 / (lum + 0.05) else "#ffffff"
+
+    total = sum(n for _, n, _ in parts) or 1
+    segs = "".join(f'<div style="flex:{n} 1 0;background:{c};color:{on(c)}">'
+                   f'{yuzde(n / total) if n / total >= 0.08 else ""}</div>' for _, n, c in parts)
+    legend = "".join(f'<li><i style="background:{c}"></i>{html.escape(a)}<b>{tam(n)} · {yuzde(n / total)}</b></li>'
+                     for a, n, c in parts)
+    st.html(f'<p class="dz-label">{html.escape(label)}</p><p class="dz-big dz-num">{html.escape(total_text)}</p>'
+            f'<div class="dz-seg" role="img" aria-label="{html.escape(label)}">{segs}</div>'
+            f'<ul class="dz-legend">{legend}</ul>')
+
+
+def icon_rows(label: str, rows: list[tuple[str, str, str]]):
+    """İkon + değer + açıklama satırları. rows: (material ikon adı, değer, açıklama)."""
+    body = "".join(f'<div class="dz-row"><span class="dz-ico">{i}</span><div><strong>{html.escape(v)}</strong>'
+                   f'<span>{html.escape(t)}</span></div></div>' for i, v, t in rows)
+    st.html(f'<p class="dz-label">{html.escape(label)}</p><div class="dz-rows">{body}</div>')
 
 
 def ders_notu(baslik: str, govde: str | None = None, expanded: bool = False):

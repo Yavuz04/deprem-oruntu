@@ -5,12 +5,11 @@ import streamlit as st
 from src.clustering import NOISE, quality_scores, run_kmeans
 from src.decluster import fit_omori, productivity_fit
 from src.rules import independence_check
-from src.ui import load_all, sayi, source_note, yuzde
+from src.ui import load_all, page_header, sayi, yuzde
 
 df, ms, meta, _ = load_all()
 
-st.title("Bulgular ve Sonuç")
-source_note(meta)
+page_header("Bulgular ve Sonuç", "Sonuç", meta)
 st.caption("Bu sayfadaki tüm sayılar veriden canlı hesaplanır; veri güncellenirse kendiliğinden değişir.")
 
 

@@ -6,12 +6,11 @@ import streamlit as st
 
 from src.decluster import fit_omori, gk_window, omori_rate, productivity_fit
 from src.geo import haversine_km, nearest_place
-from src.ui import PALETTE, SEQ_BLUE, TEXT2, chart, ders_notu, load_all, map_layout, sayi, source_note, style, tablo, tam
+from src.ui import INK, PALETTE, SEQ, chart, ders_notu, load_all, map_layout, page_header, sayi, style, tablo, tam
 
 df, ms, meta, _ = load_all()
 
-st.title("2 · Artçı Analizi: Zamandaki Örüntüler")
-source_note(meta)
+page_header("Artçı Analizi: Zamandaki Örüntüler", "Analiz 2 · Artçılar", meta)
 st.markdown(
     "Depremler zamanda bağımsız değildir: büyük bir depremden sonra aynı bölgede çok sayıda artçı gelir. "
     "**Gardner-Knopoff (1974)** yöntemiyle her deprem *ana şok*, *artçı* veya *öncü* olarak etiketlendi: "
@@ -88,7 +87,7 @@ with left:
         s["tarih"] = s["time_utc"].dt.tz_convert("Europe/Istanbul").dt.strftime("%d.%m.%Y %H:%M")
         s["log_gun"] = np.log10(s["gun"].clip(lower=0.01))
         fig = px.scatter_map(s, lat="latitude", lon="longitude", color="log_gun",
-                             color_continuous_scale=SEQ_BLUE[::-1], size="magnitude", size_max=10,
+                             color_continuous_scale=SEQ[2:][::-1], size="magnitude", size_max=10,
                              hover_data={"tarih": True, "magnitude": ":.1f", "gun": ":.1f",
                                          "log_gun": False, "latitude": False, "longitude": False},
                              labels={"magnitude": "Büyüklük", "gun": "Ana şoktan sonra (gün)", "tarih": "Tarih"})
@@ -96,13 +95,14 @@ with left:
         fig.update_coloraxes(colorbar=dict(title="Gün", tickvals=ticks,
                                            ticktext=[f"{10 ** v:g}" for v in ticks]))
         fig.add_scattermap(lat=[main.latitude], lon=[main.longitude], mode="markers",
-                           marker=dict(size=18, color=PALETTE[7]), name=f"Ana şok M{sayi(main.magnitude, 1)}",
+                           marker=dict(size=18, color=INK), name=f"Ana şok M{sayi(main.magnitude, 1)}",
                            hovertext=f"Ana şok · {main.time_utc.tz_convert('Europe/Istanbul'):%d.%m.%Y} · "
                                      f"M{sayi(main.magnitude, 1)}", hoverinfo="text")
         fig.update_layout(legend=dict(x=0.01, y=0.01))
         chart(map_layout(fig, 480, zoom=6.2).update_layout(
             map_center={"lat": main.latitude, "lon": main.longitude}))
-        st.caption("Koyu renk: ana şoka zamanca yakın artçılar. Açık renk: aylar sonraki artçılar.")
+        st.caption("Parlak renk: ana şoka zamanca yakın artçılar. Koyu renk: aylar sonraki artçılar. "
+                   "Beyaz nokta ana şok.")
     else:
         st.info("Bu ana şokun M ≥ Mc artçısı bulunmuyor.")
 with right:
@@ -157,7 +157,7 @@ with c2:
     fig.update_traces(showlegend=False)
     fig.add_scatter(x=[b5["bath_farki"].mean()] * 2, y=[0, ymax], mode="lines",
                     line=dict(color=PALETTE[1], width=2), name=f"Bu verinin ortalaması: {sayi(b5['bath_farki'].mean(), 2)}")
-    fig.add_scatter(x=[1.2, 1.2], y=[0, ymax], mode="lines", line=dict(color="#191919", width=2, dash="dot"),
+    fig.add_scatter(x=[1.2, 1.2], y=[0, ymax], mode="lines", line=dict(color=INK, width=2, dash="dot"),
                     name="Båth yasası: 1,2")
     fig.update_yaxes(title="Ana şok sayısı")
     fig.update_layout(title="Båth yasası (M ≥ 5 ana şoklar)", bargap=0.05)

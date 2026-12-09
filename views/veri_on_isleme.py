@@ -4,12 +4,11 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.ui import PALETTE, TEXT2, chart, ders_notu, load_all, sayi, source_note, style, tablo, yuzde
+from src.ui import INK, PALETTE, TEXT2, chart, ders_notu, load_all, page_header, sayi, style, tablo, yuzde
 
 df, ms, meta, pre_mc = load_all()
 
-st.title("Veri ve Ön İşleme")
-source_note(meta)
+page_header("Veri ve Ön İşleme", "Analiz · Hazırlık", meta)
 if meta.get("mod") == "canli":
     intro = ("Veri AFAD'ın deprem servisinden canlı olarak çekiliyor ve her güncellemede aşağıdaki adımlardan "
              "yeniden geçiriliyor.")
@@ -62,7 +61,7 @@ fig = go.Figure()
 fig.add_bar(x=bins, y=noncum, name="Her büyüklükteki deprem sayısı", marker_color=PALETTE[0], opacity=0.55)
 fig.add_scatter(x=bins, y=cum, name="Kümülatif (≥ M)", mode="markers", marker=dict(color=PALETTE[1], size=8))
 fig.add_scatter(x=fit_x, y=10 ** (a - b * fit_x), name=f"Gutenberg-Richter uyumu (b = {sayi(b, 2)})",
-                mode="lines", line=dict(color="#191919", width=2, dash="dash"))
+                mode="lines", line=dict(color=INK, width=2, dash="dash"))
 fig.add_vline(x=mc, line_color=TEXT2, line_dash="dot",
               annotation_text=f"Mc = {sayi(mc, 1)}", annotation_position="top right")
 fig.update_yaxes(type="log", title="Deprem sayısı (log)")

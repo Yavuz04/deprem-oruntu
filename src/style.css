@@ -1,0 +1,243 @@
+/* Deprem Örüntü tasarım sistemi: koyu cam paneller + magenta vurgu.
+   Tema renkleri .streamlit/config.toml'da, grafik renkleri src/ui.py'de; üçü aynı değerleri kullanır.
+   Hareket ilkeleri: yalnızca transform/opacity canlandırılır, özel ease-out eğrisi, UI geçişleri < 300 ms,
+   hover efektleri yalnızca fareli cihazlarda, prefers-reduced-motion'da hareket kalkar. */
+
+:root {
+  --dz-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dz-bg: #0b0d12;
+  --dz-glass: rgba(255, 255, 255, 0.035);
+  --dz-glass-strong: rgba(255, 255, 255, 0.06);
+  --dz-glass-border: rgba(255, 255, 255, 0.08);
+  --dz-glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --dz-accent: #e5489c;
+  --dz-accent-soft: rgba(229, 72, 156, 0.14);
+  --dz-ink: #eceef3;
+  --dz-ink-2: #a3a9b6;
+  --dz-ink-3: #6c7280;
+  --dz-radius-panel: 20px;
+}
+
+/* ------------------------------------------------------------------ Zemin */
+[data-testid="stAppViewContainer"] {
+  background:
+    radial-gradient(1100px 560px at 8% -12%, rgba(229, 72, 156, 0.10), transparent 62%),
+    radial-gradient(900px 520px at 100% -8%, rgba(51, 140, 237, 0.07), transparent 60%),
+    var(--dz-bg);
+}
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stMainBlockContainer"] { padding-top: 3rem; max-width: 1480px; }
+
+/* Sayılar hizalı dursun (değer değişince genişlik oynamasın) */
+[data-testid="stMetricValue"], .dz-num { font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------------ Kenar çubuğu */
+[data-testid="stSidebar"] {
+  background: rgba(14, 16, 21, 0.92);
+  border-right: 1px solid var(--dz-glass-border);
+}
+[data-testid="stSidebarNavLink"] {
+  border-radius: 10px;
+  transition: background-color 150ms ease, transform 160ms var(--dz-ease-out);
+}
+[data-testid="stSidebarNavLink"]:active { transform: scale(0.98); }
+[data-testid="stSidebarNavLink"][aria-current="page"] { background: var(--dz-accent-soft); }
+[data-testid="stSidebarNavLink"][aria-current="page"] [data-testid="stIconMaterial"] { color: var(--dz-accent); }
+
+/* ------------------------------------------------------------------ Cam panel (st.container(key="glass_..."))*/
+[class*="st-key-glass"] {
+  background: var(--dz-glass);
+  border: 1px solid var(--dz-glass-border);
+  border-radius: var(--dz-radius-panel);
+  box-shadow: var(--dz-glass-hi), 0 24px 48px -24px rgba(0, 0, 0, 0.5);
+  padding: 18px 20px 20px;
+}
+
+/* Metrik kutuları da cam yüzey */
+[data-testid="stMetric"] {
+  background: var(--dz-glass);
+  border: 1px solid var(--dz-glass-border);
+  border-radius: 16px;
+  box-shadow: var(--dz-glass-hi);
+  padding: 14px 16px 12px;
+}
+[data-testid="stMetricLabel"] p { color: var(--dz-ink-2); font-size: 0.82rem; }
+[data-testid="stMetricValue"] { letter-spacing: -0.02em; }
+/* Cam panelin içindeki metrikler ikinci bir çerçeve almasın */
+[class*="st-key-glass"] [data-testid="stMetric"] { background: transparent; border: 0; box-shadow: none; padding: 0; }
+
+/* Katlanır kutular */
+[data-testid="stExpander"] details {
+  background: var(--dz-glass);
+  border-color: var(--dz-glass-border);
+  border-radius: 14px;
+}
+
+/* Haritalar yuvarlak köşeli; araç çubuğu ve açıklama camla uyumlu */
+[data-testid="stPlotlyChart"]:has(.maplibregl-map) { border-radius: 16px; overflow: hidden; }
+.maplibregl-ctrl-attrib { background: rgba(14, 16, 21, 0.6) !important; }
+.maplibregl-ctrl-attrib a { color: var(--dz-ink-3) !important; }
+
+/* ------------------------------------------------------------------ Basılabilir öğeler */
+.stButton button, .stDownloadButton button, [data-testid="stPageLink-NavLink"] {
+  transition: transform 160ms var(--dz-ease-out), background-color 150ms ease, border-color 150ms ease;
+}
+.stButton button:active, .stDownloadButton button:active, [data-testid="stPageLink-NavLink"]:active {
+  transform: scale(0.97);
+}
+
+/* ------------------------------------------------------------------ Sayfa başlığı */
+.dz-eyebrow {
+  color: var(--dz-accent);
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  margin: 0 0 6px;
+}
+.dz-title {
+  font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.6rem); font-weight: 700; letter-spacing: -0.025em;
+  line-height: 1.12; margin: 0 0 12px; color: var(--dz-ink);
+}
+.dz-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px; }
+.dz-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  background: var(--dz-glass-strong); border: 1px solid var(--dz-glass-border);
+  color: var(--dz-ink-2); font-size: 0.78rem; white-space: nowrap;
+}
+.dz-chip b { color: var(--dz-ink); font-weight: 600; }
+
+/* Panel başlığı */
+.dz-panel-title { display: flex; align-items: center; gap: 10px; margin: 2px 0 2px; }
+.dz-panel-title h3 { font-size: 1.05rem; font-weight: 600; margin: 0; padding: 0; color: var(--dz-ink); }
+.dz-panel-sub { color: var(--dz-ink-2); font-size: 0.82rem; margin: 0; }
+.dz-dot {
+  width: 22px; height: 22px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle, var(--dz-accent) 0 4px, rgba(229, 72, 156, 0.28) 5px 7px, rgba(229, 72, 156, 0.12) 8px 11px);
+}
+
+/* ------------------------------------------------------------------ Harita üstü bilgi şeridi */
+.dz-strip {
+  position: relative; z-index: 3;
+  margin: -96px 14px 14px;
+  /* Sütunlar içeriğe göre genişler, aradaki boşluk eşit dağılır: değerler kesilmez */
+  display: grid; grid-auto-flow: column; grid-auto-columns: auto; justify-content: space-between;
+  padding: 12px 4px;
+  background: rgba(14, 16, 21, 0.72);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid var(--dz-glass-border);
+  border-radius: 16px;
+  pointer-events: none;
+}
+.dz-strip > div { padding: 0 14px; border-left: 1px solid rgba(255, 255, 255, 0.08); min-width: 0; }
+.dz-strip > div:first-child { border-left: 0; }
+.dz-strip span { display: block; color: var(--dz-ink-2); font-size: 0.72rem; margin-bottom: 2px; white-space: nowrap; }
+.dz-strip strong {
+  display: block; color: var(--dz-ink); font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
+}
+/* Dar ekranda şerit haritanın altına iner ve iki satıra kırılır */
+@media (max-width: 1100px) {
+  .dz-strip { margin: 0; grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; }
+  .dz-strip > div:nth-child(4) { border-left: 0; }
+}
+@media (max-width: 560px) {
+  .dz-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dz-strip > div:nth-child(4) { border-left: 1px solid rgba(255, 255, 255, 0.08); }
+  .dz-strip > div:nth-child(odd) { border-left: 0; }
+  .dz-strip strong { white-space: normal; }   /* telefonda kesmek yerine alt satıra kır */
+}
+
+/* Şerit bir kez, sayfa açılışında grup olarak belirir (yalnızca opacity + transform) */
+.dz-strip > div { animation: dz-rise 320ms var(--dz-ease-out) both; }
+.dz-strip > div:nth-child(2) { animation-delay: 40ms; }
+.dz-strip > div:nth-child(3) { animation-delay: 70ms; }
+.dz-strip > div:nth-child(4) { animation-delay: 95ms; }
+.dz-strip > div:nth-child(5) { animation-delay: 115ms; }
+.dz-strip > div:nth-child(6) { animation-delay: 130ms; }
+@keyframes dz-rise { from { opacity: 0; transform: translateY(6px); } }
+
+/* ------------------------------------------------------------------ Özet kartları (sağ panel) */
+.dz-kpis { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 6px 0 4px; }
+.dz-kpi {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: 14px;
+  background: var(--dz-glass-strong); border: 1px solid var(--dz-glass-border);
+}
+/* Streamlit'in yüklediği Material Symbols yazı tipiyle ikon */
+.dz-ico {
+  font-family: "Material Symbols Rounded"; font-weight: 400; font-style: normal; line-height: 1;
+  letter-spacing: normal; text-transform: none; white-space: nowrap; font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased; color: var(--dz-ink-2); font-size: 22px; flex: none;
+}
+.dz-kpi > div > span { display: block; color: var(--dz-ink-2); font-size: 0.75rem; }
+.dz-kpi strong { display: block; color: var(--dz-ink); font-size: 1.35rem; font-weight: 600; letter-spacing: -0.02em; }
+
+.dz-label { color: var(--dz-ink-2); font-size: 0.78rem; margin: 14px 0 4px; }
+.dz-big { color: var(--dz-ink); font-size: 1.6rem; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 10px; }
+
+/* Parçalı çubuk: segmentler arasında 2px boşluk */
+.dz-seg { display: flex; gap: 2px; height: 40px; border-radius: 10px; overflow: hidden; }
+.dz-seg > div {
+  display: flex; align-items: center; justify-content: center; min-width: 0;
+  font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.dz-legend { margin: 10px 0 0; padding: 0; list-style: none; }
+.dz-legend li {
+  display: flex; align-items: center; gap: 8px; padding: 5px 0;
+  color: var(--dz-ink-2); font-size: 0.8rem; border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.dz-legend li:last-child { border-bottom: 0; }
+.dz-legend i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.dz-legend b { margin-left: auto; color: var(--dz-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* İkonlu satırlar ("Temel ölçüler") */
+.dz-rows { margin: 4px 0 0; }
+.dz-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.dz-row:last-child { border-bottom: 0; }
+.dz-row strong { display: block; color: var(--dz-ink); font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dz-row > div > span { display: block; color: var(--dz-ink-3); font-size: 0.74rem; line-height: 1.35; }
+
+/* ------------------------------------------------------------------ Proje akışı kartları */
+[class*="st-key-step_"] {
+  background: var(--dz-glass);
+  border: 1px solid var(--dz-glass-border);
+  border-radius: 18px;
+  padding: 16px 16px 10px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  [class*="st-key-step_"]:hover { border-color: rgba(229, 72, 156, 0.35); background: var(--dz-glass-strong); }
+}
+.dz-step-no {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 9px; margin-bottom: 8px;
+  background: var(--dz-accent-soft); color: var(--dz-accent); font-weight: 700; font-size: 0.85rem;
+}
+.dz-step-no .dz-ico { color: var(--dz-accent); font-size: 18px; }
+.dz-step-title { color: var(--dz-ink); font-weight: 600; margin: 0 0 4px; }
+.dz-step-desc { color: var(--dz-ink-2); font-size: 0.84rem; line-height: 1.45; margin: 0; }
+
+/* ------------------------------------------------------------------ Veri durumu rozeti */
+.dz-status {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 11px 4px 9px; border-radius: 999px;
+  font-size: 0.78rem; font-weight: 600;
+}
+.dz-status.live { background: rgba(10, 172, 35, 0.14); color: #6fe08a; }
+.dz-status.off { background: rgba(210, 142, 5, 0.16); color: #f2b544; }
+.dz-status i { position: relative; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+/* Canlı veri: nabız halkası durumu anlatır (yalnızca transform + opacity, compositor'da çalışır) */
+.dz-status.live i::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; background: currentColor;
+  animation: dz-pulse 2s var(--dz-ease-out) infinite;
+}
+@keyframes dz-pulse { from { transform: scale(1); opacity: 0.55; } to { transform: scale(2.8); opacity: 0; } }
+
+/* ------------------------------------------------------------------ Azaltılmış hareket */
+@media (prefers-reduced-motion: reduce) {
+  .dz-status.live i::after { animation: none; }
+  .dz-strip > div { animation-name: dz-fade; }
+  .stButton button:active, .stDownloadButton button:active, [data-testid="stPageLink-NavLink"]:active,
+  [data-testid="stSidebarNavLink"]:active { transform: none; }
+}
+@keyframes dz-fade { from { opacity: 0; } }

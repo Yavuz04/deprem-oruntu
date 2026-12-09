@@ -12,13 +12,12 @@ from src.clustering import (NOISE, cluster_summary, k_distance, name_clusters, q
                             run_dbscan, run_kmeans)
 from src.config import EARTH_RADIUS_KM
 from src.geo import to_xy_km
-from src.ui import (PALETTE, TEXT2, chart, cluster_colors, ders_notu, load_all, map_layout, sayi, source_note,
+from src.ui import (INK, PALETTE, TEXT2, chart, cluster_colors, ders_notu, load_all, map_layout, page_header, sayi,
                     style, tablo, tam, yuzde)
 
 df, ms, meta, _ = load_all()
 
-st.title("1 · Deprem Bölgeleri: Mekânsal Kümeleme")
-source_note(meta)
+page_header("Deprem Bölgeleri: Mekânsal Kümeleme", "Analiz 1 · Kümeleme", meta)
 st.markdown(
     "Depremler fay hatları boyunca uzanan **uzun, ince ve düzensiz** şekilli bölgelerde yoğunlaşır. "
     "**DBSCAN** yoğunluğa dayalı çalıştığı için bu şekilleri yakalayabilir ve seyrek noktaları *gürültü* olarak "
@@ -26,7 +25,7 @@ st.markdown(
     "karşılaştırıyoruz. Aşağıdaki ayarları değiştirince sonuçlar anında yeniden hesaplanır."
 )
 
-with st.container(border=True):
+with st.container(key="glass_controls_db"):
     c1, c2, c3, c4 = st.columns(4)
     dataset = c1.radio("Veri", ["Ana şoklar", "Tüm depremler"], horizontal=True,
                        help="Artçılar dahil edilirse büyük depremlerin artçı bulutları kümeleri domine eder.")
@@ -61,8 +60,8 @@ if n_db < 2:
     st.warning("Bu ayarlarla 2'den az küme çıktı. eps'i büyütmeyi veya min_samples'ı küçültmeyi dene.")
     st.stop()
 
-with st.container(border=True):
-    c1, c2, c3 = st.columns([2, 2, 2])
+with st.container(key="glass_controls_km"):
+    c1, c2, c3 = st.columns([3, 2, 3])
     same_k = c1.toggle("K-Means için k = DBSCAN küme sayısı", value=True,
                        help="Açıkken iki yöntem aynı sayıda kümeyle karşılaştırılır. Kapatırsan k'yı kendin seçersin; "
                             "uygun k için K-Means sekmesindeki dirsek grafiğine bak.")
@@ -164,7 +163,7 @@ def tab_dbscan():
     fig, d_db = cluster_map(data, lab_db, names_db, color_all)
     chart(fig)
     st.caption("Kümeler, ağırlık merkezine en yakın il veya bölgenin adıyla isimlendirildi. Gri noktalar 9. ve "
-               "sonraki kümeler, en açık gri noktalar gürültü (hiçbir yoğun bölgeye ait olmayan depremler).")
+               "sonraki kümeler, zemine yakın koyu gri noktalar gürültü (hiçbir yoğun bölgeye ait olmayan depremler).")
     st.subheader("Küme özetleri")
     summary = cluster_summary(d_db, "Küme").rename(columns={
         "deprem_sayisi": "Deprem", "ort_buyukluk": "Ort. büyüklük", "en_buyuk": "En büyük",
@@ -271,10 +270,10 @@ def tab_kmeans():
     # merkezlerin şimdiye kadarki yolu
     for j in range(k_demo):
         path = np.array([(h[0][0][j], h[0][1][j]) for h in hist[:step]])
-        fig.add_scattermap(lat=path[:, 0], lon=path[:, 1], mode="lines", line=dict(color="#191919", width=2),
+        fig.add_scattermap(lat=path[:, 0], lon=path[:, 1], mode="lines", line=dict(color=INK, width=2),
                            showlegend=False, hoverinfo="skip")
     fig.add_scattermap(lat=clat, lon=clon, mode="markers", name="Merkezler",
-                       marker=dict(size=16, color="#191919", symbol="circle"),
+                       marker=dict(size=16, color=INK, symbol="circle"),
                        hovertemplate="Merkez<extra></extra>")
     c1, c2 = st.columns([3, 1])
     with c1:
@@ -287,7 +286,7 @@ def tab_kmeans():
                   # delta işaretle başlamalı ki Streamlit oku doğru yöne çevirsin
                   delta=(f"{'-' if change < 0 else '+'}%{sayi(abs(change), 1)}" if change is not None else None),
                   delta_color="inverse", help="Küme içi kareler toplamı; her iterasyonda azalır ya da aynı kalır.")
-        st.caption("Siyah çizgiler merkezlerin başlangıçtan bu yana izlediği yol. İlk adımlarda merkezler hızla "
+        st.caption("Beyaz çizgiler merkezlerin başlangıçtan bu yana izlediği yol. İlk adımlarda merkezler hızla "
                    "yer değiştirir, sonra yerine oturur.")
     sse_all = pd.DataFrame({"İterasyon": range(1, len(hist) + 1), "SSE (milyon km²)": [h[2] / 1e6 for h in hist]})
     fig = px.line(sse_all, x="İterasyon", y="SSE (milyon km²)", markers=True, color_discrete_sequence=[PALETTE[0]])
