@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 from sklearn.neighbors import BallTree
 
+from . import config as C
 from .clustering import NOISE
 from .config import EARTH_RADIUS_KM
 from .decluster import gk_window, productivity_fit
@@ -10,16 +11,28 @@ from .geo import haversine_km
 from .preprocess import MAG_BINS, MAG_LABELS
 
 
+OUTSIDE = "Çalışma alanı dışında"
+
+
+def in_study_area(events: pd.DataFrame) -> pd.Series:
+    """Deprem analiz kataloğunun kapsadığı kutunun (enlem/boylam sınırları) içinde mi?"""
+    return (events["latitude"].between(C.LAT_MIN, C.LAT_MAX)
+            & events["longitude"].between(C.LON_MIN, C.LON_MAX))
+
+
 def assign_region(events: pd.DataFrame, ms: pd.DataFrame, eps_km: float) -> list[str]:
-    """Her depremi, eps km içindeki en yakın kümelenmiş ana şokun bölgesine atar."""
+    """Her depremi, eps km içindeki en yakın kümelenmiş ana şokun bölgesine atar.
+    Çalışma alanı dışındaki depremler (ör. İran'ın içleri) için kataloğun bir şey söylemesi mümkün değil; onlar
+    "dağınık sismisite" değil, ayrıca "Çalışma alanı dışında" olarak etiketlenir."""
+    inside = in_study_area(events).to_numpy()
     core = ms[ms["kume"] >= 0]
     if core.empty or events.empty:
-        return [NOISE] * len(events)
+        return [NOISE if ok else OUTSIDE for ok in inside]
     tree = BallTree(np.radians(core[["latitude", "longitude"]].to_numpy()), metric="haversine")
     d, i = tree.query(np.radians(events[["latitude", "longitude"]].to_numpy()), k=1)
     d_km = d[:, 0] * EARTH_RADIUS_KM
     names = core["bolge"].to_numpy()[i[:, 0]]
-    return [n if dk <= eps_km else NOISE for n, dk in zip(names, d_km)]
+    return [OUTSIDE if not ok else (n if dk <= eps_km else NOISE) for n, dk, ok in zip(names, d_km, inside)]
 
 
 def aftershock_link(events: pd.DataFrame, ms: pd.DataFrame) -> pd.DataFrame:

@@ -404,10 +404,16 @@ def tema_secici():
                 unsafe_allow_javascript=True)
 
 
+def buyuk_harf(s: str) -> str:
+    """Türkçe kurala göre büyük harf: i → İ, ı → I. (CSS text-transform ve Python'un str.upper()'ı i'yi I yapar.)"""
+    return s.replace("i", "İ").replace("ı", "I").upper()
+
+
 def page_header(title: str, eyebrow: str, meta: dict | None = None):
-    """Sayfa başlığı: üstte küçük bölüm etiketi, başlık ve veri kaynağı çipleri."""
+    """Sayfa başlığı: üstte küçük bölüm etiketi (büyük harfle), başlık ve veri kaynağı çipleri."""
     chips = f'<div class="dz-chips">{_chips(meta)}</div>' if meta else ""
-    st.html(f'<p class="dz-eyebrow">{html.escape(eyebrow)}</p><h1 class="dz-title">{html.escape(title)}</h1>{chips}')
+    st.html(f'<p class="dz-eyebrow">{html.escape(buyuk_harf(eyebrow))}</p>'
+            f'<h1 class="dz-title">{html.escape(title)}</h1>{chips}')
 
 
 def panel_title(title: str, sub: str | None = None):

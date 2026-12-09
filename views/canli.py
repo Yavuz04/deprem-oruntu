@@ -5,7 +5,7 @@ import streamlit as st
 
 from src import afad
 from src.clustering import NOISE
-from src.live import aftershock_link, assign_region, expectations, mag_class, region_history
+from src.live import OUTSIDE, aftershock_link, assign_region, expectations, mag_class, region_history
 from src.ui import EVENT_COLORS, chart, load_all, map_layout, page_header, sayi, tablo, yuzde
 
 df, ms, meta, _ = load_all()
@@ -59,8 +59,17 @@ def panel():
               help="Gardner-Knopoff penceresine göre yakın zamandaki daha büyük bir depremin artçısı olabilecekler.")
     m4.metric("M ≥ 4", int((ev["magnitude"] >= 4).sum()))
 
-    # ---- Öne çıkan deprem: aralıktaki en büyük
+    # ---- Öne çıkan deprem: çalışma alanı içindeki en büyük (alan dışı için katalogdan yorum yapılamaz)
     tab, a, alpha = expectations(ms)
+    inside = ev[ev["bolge"] != OUTSIDE]
+    if inside.empty:
+        st.info("Bu aralıkta çalışma alanı içinde deprem yok; alan dışındaki depremler yalnızca listede gösteriliyor.")
+    else:
+        featured(inside.loc[inside["magnitude"].idxmax()], tab, a, alpha)
+    events_map_and_table(ev)
+
+
+def featured(big, tab, a, alpha):
     reg = region_history(ms, big.bolge) if big.bolge != NOISE else {}
     with st.container(key="glass_featured"):
         st.markdown(f"#### Öne çıkan: M{sayi(big.magnitude, 1)} · {big.yer} · {big.zaman:%d.%m.%Y %H:%M}")
@@ -89,6 +98,8 @@ def panel():
         st.markdown("\n".join(lines))
         st.caption("Bu bir tahmin değil; geçmiş katalogda aynı özellikteki depremlerde ne olduğunun özetidir.")
 
+
+def events_map_and_table(ev):
     left, right = st.columns([3, 2])
     with left:
         mp = ev.copy()
@@ -114,5 +125,6 @@ def panel():
 
 panel()
 st.caption("Artçı ilişkisi Gardner-Knopoff pencereleriyle, bölge ise varsayılan DBSCAN kümeleriyle belirlenir. "
-           f"Analiz sayfalarındaki arşiv en fazla birkaç dakikada bir güncellenir; bu sayfa ayrıca dakikada bir "
+           "Analiz kataloğunun kapsadığı alanın (enlem 35–43°, boylam 25–45,5°) dışındaki depremler "
+           f"'{OUTSIDE}' olarak etiketlenir ve öne çıkan deprem olarak seçilmez. Analiz sayfalarındaki arşiv en fazla birkaç dakikada bir güncellenir; bu sayfa ayrıca dakikada bir "
            "AFAD'a sorar.")

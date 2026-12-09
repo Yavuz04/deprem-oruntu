@@ -111,7 +111,7 @@ with right:
                     f"{yuzde((n_after + n_fore) / max(meta['n_temiz'], 1))} artçı veya öncü")
         icon_rows("Temel ölçüler", [
             ("tune", f"Mc = {sayi(meta['mc'], 1)}",
-             "Tamamlanmışlık büyüklüğü: altındaki depremler eksik kayıtlı olduğu için analize alınmadı."),
+             "Tamamlanmışlık büyüklüğü; analiz bu eşiğin üstünde. Kaynak katalog zaten M ≥ 3 ile süzülü geliyor."),
             ("show_chart", f"b = {sayi(meta['b_degeri'], 2)}",
              "Gutenberg-Richter eğimi (log N = a − b·M). Tektonik bölgelerde ~1 beklenir."),
             ("schedule", pd.Timestamp(meta["son_olay"][:10]).strftime("%d.%m.%Y"), "Katalogdaki son deprem"),

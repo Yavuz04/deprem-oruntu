@@ -6,6 +6,11 @@ from scipy.optimize import minimize
 from .geo import haversine_km
 from .preprocess import epoch_seconds
 
+# Öncü penceresi: ana şoktan önceki olaylar için zaman penceresi en fazla bu kadar gün. Tam Gardner-Knopoff
+# penceresi geriye doğru da uygulanınca (M7+'da ~950 gün) aylar/yıllar önceki bağımsız depremler "öncü"
+# sayılıyor ve öncü oranı şişiyordu. Daha önceki olaylar etiketlenmez, bağımsız kalır.
+FORESHOCK_MAX_DAYS = 30.0
+
 
 def gk_window(m):
     """Gardner-Knopoff (1974) uzay-zaman penceresi: (mesafe km, süre gün)."""
@@ -21,7 +26,7 @@ def gardner_knopoff(df: pd.DataFrame, window_scale: float = 1.0) -> pd.DataFrame
     Algoritma: depremler büyükten küçüğe dolaşılır. Henüz bir dizinin parçası olmayan
     her deprem ana şok kabul edilir; onun penceresine (mesafe ≤ L(M), zaman ≤ T(M))
     düşen ve kendisinden küçük olan depremler, sonrasındaysa artçı, öncesindeyse öncü
-    olarak işaretlenir.
+    olarak işaretlenir. Geriye doğru (öncü) pencere en fazla FORESHOCK_MAX_DAYS gündür.
     """
     df = df.sort_values("time_utc").reset_index(drop=True)
     t = epoch_seconds(df["time_utc"]) / 86400.0
@@ -36,7 +41,7 @@ def gardner_knopoff(df: pd.DataFrame, window_scale: float = 1.0) -> pd.DataFrame
         if seq[i] != -1:
             continue
         seq[i], kind[i] = i, "Ana şok"
-        lo = np.searchsorted(t, t[i] - T[i], side="left")
+        lo = np.searchsorted(t, t[i] - min(T[i], FORESHOCK_MAX_DAYS), side="left")
         hi = np.searchsorted(t, t[i] + T[i], side="right")
         idx = np.arange(lo, hi)
         idx = idx[(seq[idx] == -1) & (mag[idx] <= mag[i])]

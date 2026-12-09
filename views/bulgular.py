@@ -127,21 +127,29 @@ deep_txt = "; ".join(f"**Bölge={r} → Derin (>40 km)**: güven {sayi(cf, 2)}, 
 chi = f["chi_mag_af"]
 st.markdown(
     f"- **Büyüklük=M5-5.9 → Çok artçı (10+)**: güven {sayi(c, 2)}, lift **{sayi(l, 0)}** ({n_ac}/{n_a} ana şok). "
-    f"M6+ için güven {sayi(c6, 2)}. Büyüklük ile artçı sınıfı arasındaki ilişki güçlü (Cramér V = {sayi(chi['cramers_v'], 2)}).\n"
+    f"M6+ için güven {sayi(c6, 2)}. Büyüklük ile artçı sınıfı arasındaki ilişki güçlü (Cramér V = {sayi(chi['cramers_v'], 2)}). "
+    "Ancak bu ilişki kısmen yöntemin kendisinden geliyor: Gardner-Knopoff'un artçı penceresi büyüklükle birlikte "
+    "büyüdüğü için büyük ana şoklara daha çok artçı düşmesi zaten beklenir. Yani bu kural bir keşif değil, "
+    "beklenen bir doğrulama.\n"
     f"- Derin depremler bölgeye bağlı: tüm ana şokların yalnızca {pct(f['deep_base'])} kadarı 40 km'den derin, "
     f"ama {deep_txt}. Bu bölgeler, Afrika levhasının Anadolu altına daldığı Helen ve Kıbrıs yaylarına karşılık "
     "geliyor. Yani kural madenciliği bilinen bir tektonik gerçeği veriden kendi başına buldu.\n"
     f"- **Mevsim** ve **gün dilimi** ile büyüklük arasında anlamlı ilişki bulunamadı (ki-kare p = "
     f"{sayi(f['chi_season'], 2)} ve {sayi(f['chi_hour'], 2)}). \"Depremler gece/yazın daha büyük olur\" gibi "
-    "inanışları veri desteklemiyor. Bu özniteliklerle çıkan kurallar tesadüfi."
+    "inanışları veri desteklemiyor. Bu özniteliklerle çıkan kurallar tesadüfi; bu yüzden Birliktelik Kuralları "
+    "sayfasında varsayılan olarak kapalılar."
 )
 
 st.header("Sınırlılıklar")
 st.markdown(
     f"- Katalog farklı büyüklük ölçeklerini (Md, ML, mb, Mw) karıştırıyor. Tek bir Mw ölçeğine dönüştürme "
     "yapılmadı.\n"
+    f"- Kaynak katalog **M ≥ 3,0** ile süzülmüş geliyor; Mc = {sayi(meta['mc'], 1)} bu kesimin hemen üstü. "
+    "1990'larda gerçek tamamlanmışlık muhtemelen daha yüksekti (~3,5–3,6), bu yüzden o dönemin deprem sayıları "
+    "dikkatle yorumlanmalı.\n"
     f"- Depremlerin {pct(meta['sabit_derinlik_orani'])} kadarında derinlik çözülemediği için sabit bir değer "
-    "(0/5/10/33 km) atanmış. Sığ derinlik sınıfları bu yüzden kesin değil.\n"
+    "(0/5/10/33 km) atanmış. Bu depremler ayrı bir *Belirsiz (sabit derinlik)* sınıfına alındı ve kurallara "
+    "girmiyor; derinlikle ilgili sonuçlar yalnızca derinliği çözülmüş depremlere dayanıyor.\n"
     "- Gardner-Knopoff depremi nokta kabul eder. M7+ depremlerin yüzlerce km'lik kırıklarında artçıların bir "
     "kısmı pencere dışında kalabilir.\n"
     + ("- AFAD kataloğu canlı güncellendiği için sayılar zamanla değişir; sonuçlar raporlanırken veri tarihi "
@@ -155,4 +163,15 @@ st.markdown(
     "- Gardner-Knopoff yerine Reasenberg veya en yakın komşu (Zaliapin) yöntemiyle artçı ayrıştırma yapıp sonuçları "
     "karşılaştırmak\n"
     "- Ardışık örüntü madenciliği (sequential pattern mining) ile bölgeler arası deprem göçünü incelemek"
+)
+st.header("Kaynakça")
+st.markdown(
+    "- Gardner, J. K. & Knopoff, L. (1974). *Is the sequence of earthquakes in Southern California, with "
+    "aftershocks removed, Poissonian?* BSSA 64(5).\n"
+    "- Utsu, T. (1961); Ogata, Y. (1983). Değiştirilmiş Omori yasası ve en çok olabilirlik kestirimi.\n"
+    "- Båth, M. (1965). *Lateral inhomogeneities of the upper mantle.* Tectonophysics 2.\n"
+    "- Aki, K. (1965). Maximum likelihood estimate of b in the formula log N = a − bM.\n"
+    "- Wiemer, S. & Wyss, M. (2000). Mc için maksimum eğrilik yöntemi.\n"
+    "- Ester, M. vd. (1996). DBSCAN. KDD-96.\n"
+    "- Han, J., Pei, J. & Yin, Y. (2000). FP-Growth. SIGMOD."
 )

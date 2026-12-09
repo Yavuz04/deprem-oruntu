@@ -1,63 +1,63 @@
 {
-  "kaynak": "USGS + EMSC + ISC birleşik Türkiye kataloğu",
-  "olusturma": "2026-12-04T19:20:58",
+  "kaynak": "USGS + EMSC + ISC birleşik katalog (→ 11.09.2026) + EMSC (11.09.2026 → 27.11.2026; 160 deprem) + AFAD canlı (27.11.2026 →)",
+  "olusturma": "2026-12-09T20:03:26",
   "ilk_olay": "1990-01-01 02:47:41.250000+00:00",
-  "son_olay": "2026-09-09 16:39:16.010000+00:00",
+  "son_olay": "2026-12-08 01:54:13+00:00",
   "mc": 3.2,
-  "b_degeri": 1.0816251052462313,
-  "b_hata": 0.004752643982211098,
-  "sabit_derinlik_orani": 0.35833316541398835,
-  "n_ham": 84080,
-  "n_temiz": 49627,
+  "b_degeri": 1.0811752580978968,
+  "b_hata": 0.004745480270903078,
+  "sabit_derinlik_orani": 0.3577013527366284,
+  "n_ham": 84274,
+  "n_temiz": 49751,
   "adimlar": [
     {
       "adım": "Eksik değer",
       "açıklama": "Zaman, koordinat veya büyüklüğü boş olan kayıtlar silindi",
-      "önce": 84080,
-      "sonra": 84080,
+      "önce": 84274,
+      "sonra": 84274,
       "silinen": 0
     },
     {
       "adım": "Aynı kimlik",
       "açıklama": "Aynı olay kimliğiyle iki kez gelen kayıtlar silindi",
-      "önce": 84080,
-      "sonra": 84080,
+      "önce": 84274,
+      "sonra": 84274,
       "silinen": 0
     },
     {
       "adım": "Bölge filtresi",
       "açıklama": "Enlem 35.0-43.0°, boylam 25.0-45.5° dışı silindi",
-      "önce": 84080,
-      "sonra": 84080,
+      "önce": 84274,
+      "sonra": 84274,
       "silinen": 0
     },
     {
       "adım": "Derinlik",
       "açıklama": "200 km'den derin (bölge için fiziksel olarak şüpheli) kayıtlar silindi",
-      "önce": 84080,
-      "sonra": 84065,
+      "önce": 84274,
+      "sonra": 84259,
       "silinen": 15
     },
     {
       "adım": "Yakın tekrar",
       "açıklama": "10 sn, 15 km ve 0.5 büyüklük içinde tekrar eden kayıtlar (farklı kurumların aynı olayı) silindi",
-      "önce": 84065,
-      "sonra": 83941,
+      "önce": 84259,
+      "sonra": 84135,
       "silinen": 124
     },
     {
       "adım": "Tamamlanmışlık (Mc)",
-      "açıklama": "Mc = 3.2; altındaki (eksik kaydedilmiş) depremler analizden çıkarıldı",
-      "önce": 83941,
-      "sonra": 49627,
-      "silinen": 34314
+      "açıklama": "Mc = 3.2; altındaki depremler analizden çıkarıldı",
+      "önce": 84135,
+      "sonra": 49751,
+      "silinen": 34384
     }
   ],
   "varsayilan_eps_km": 15.0,
   "varsayilan_min_samples": 20,
   "olay_turu_sayilari": {
-    "Artçı": 25120,
-    "Ana şok": 15601,
-    "Öncü": 8906
+    "Artçı": 26888,
+    "Ana şok": 17128,
+    "Öncü": 5735
   }
 }

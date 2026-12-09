@@ -2,6 +2,8 @@
 import pandas as pd
 from mlxtend.frequent_patterns import association_rules, fpgrowth
 
+from .preprocess import FIXED_DEPTH_LABEL
+
 # Kullanıcının seçebileceği öznitelikler: (sütun, kural içinde görünecek kısa ad)
 ATTRIBUTES = {
     "bolge": "Bölge",
@@ -20,7 +22,9 @@ def build_transactions(ms: pd.DataFrame, attrs: list[str]) -> pd.DataFrame:
     for col in attrs:
         name = ATTRIBUTES[col]
         parts.append(pd.get_dummies(ms[col].astype(str), prefix=name, prefix_sep="=").astype(bool))
-    return pd.concat(parts, axis=1)
+    # Sabitlenmiş (kurumun varsayılan) derinlik bir ölçüm değil: sepete öğe olarak girmez, kural üretmez
+    return pd.concat(parts, axis=1).drop(columns=[f"{ATTRIBUTES['derinlik_sinifi']}={FIXED_DEPTH_LABEL}"],
+                                         errors="ignore")
 
 
 def mine_rules(ms: pd.DataFrame, attrs: list[str], min_support: float = 0.01,

@@ -1,7 +1,8 @@
 # Türkiye Deprem Verisinden Örüntü Madenciliği
 
 Türkiye ve yakın çevresinde 1990'dan bu yana kaydedilen depremlerde üç tür
-örüntü arayan, verisini **AFAD'dan canlı olarak çeken** etkileşimli bir Streamlit sitesi:
+örüntü arayan etkileşimli bir Streamlit sitesi. Verinin büyük kısmı hazır birleşik bir USGS + EMSC + ISC
+kataloğundan gelir; son dönem **AFAD'dan canlı** eklenir (ayrıntı: [Veri](#veri)).
 
 1. **Mekânsal kümeleme:** DBSCAN (haversine mesafe) ile deprem bölgeleri, K-Means ile karşılaştırma
 2. **Artçı analizi:** Gardner-Knopoff ile ana şok/artçı ayrımı, Omori, Båth ve üretkenlik yasaları
@@ -112,9 +113,8 @@ data/processed/          site tarafından okunan hazır dosyalar
 2. [share.streamlit.io](https://share.streamlit.io) adresinde GitHub hesabınla giriş yap.
 3. "Create app" → depoyu seç → ana dosya `app.py` → Deploy.
 
-Hocaya bağlantıyı verebilirsin. Not: Streamlit Cloud sunucuları yurt dışındadır. AFAD yurt dışı bağlantıları
-engellerse site yedek veriyle açılır (kenar çubuğunda görünür). Bu durumda siteyi kendi bilgisayarında
-çalıştırarak göster ya da Türkiye'de bir sunucu kullan.
+Not: Streamlit Cloud sunucuları yurt dışındadır. AFAD yurt dışı bağlantıları engellerse site yedek veriyle
+açılır (kenar çubuğunda görünür). Bu durumda site yerelde ya da Türkiye'deki bir sunucuda çalıştırılabilir.
 
 ## Yöntem kaynakları
 

@@ -101,7 +101,8 @@
 /* ------------------------------------------------------------------ Sayfa başlığı */
 .dz-eyebrow {
   color: var(--dz-accent-text);
-  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  /* Büyük harf Python'da Türkçe kuralıyla yapılıyor (ui.buyuk_harf); CSS uppercase "ANALIZ" yazardı */
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em;
   margin: 0 0 6px;
 }
 .dz-title {

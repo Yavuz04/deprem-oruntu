@@ -12,3 +12,7 @@ data/raw/afad_durum.json
 .env
 .vscode/
 .idea/
+
+# Yerel geliştirme araçlarının dosyaları (site için gerekmez)
+.claude/
+skills-lock.json

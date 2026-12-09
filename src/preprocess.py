@@ -14,6 +14,9 @@ MAG_GROUPS = {
 
 DEPTH_BINS = [0, 10, 20, 40, np.inf]
 DEPTH_LABELS = ["Çok sığ (0-10 km)", "Sığ (10-20 km)", "Orta (20-40 km)", "Derin (>40 km)"]
+# Kurumların derinliği çözemeyince atadığı 0/5/10/33 km gerçek ölçüm değil; bunlar ayrı sınıfta tutulur
+FIXED_DEPTHS = [0.0, 5.0, 10.0, 33.0]
+FIXED_DEPTH_LABEL = "Belirsiz (sabit derinlik)"
 MAG_BINS = [0, 4.0, 5.0, 6.0, 10]
 MAG_LABELS = ["M<4", "M4-4.9", "M5-5.9", "M6+"]
 SEASONS = {12: "Kış", 1: "Kış", 2: "Kış", 3: "İlkbahar", 4: "İlkbahar", 5: "İlkbahar",
@@ -31,7 +34,7 @@ def load_raw() -> tuple[pd.DataFrame, str]:
 def magnitude_of_completeness(mags: np.ndarray, bin_width: float = 0.1, correction: float = 0.2) -> float:
     """Maksimum eğrilik (MAXC) yöntemi: en çok olay içeren büyüklük kutusu + düzeltme.
 
-    Mc'nin altındaki depremler katalogda eksik kayıtlıdır; analizlerde Mc ve üstü kullanılır.
+    Analizlerde Mc ve üstü kullanılır.
     """
     mags = np.round(np.asarray(mags) / bin_width) * bin_width
     vals, counts = np.unique(np.round(mags, 1), return_counts=True)
@@ -104,7 +107,7 @@ def preprocess(df: pd.DataFrame) -> tuple[pd.DataFrame, dict, pd.DataFrame]:
     df["mag_group"] = df["mag_type"].map(MAG_GROUPS).fillna("Diğer / belirsiz")
 
     # --- Derinlik kalitesi: katalogda sabitlenmiş (çözülememiş) derinlikler ---
-    df["fixed_depth"] = df["depth_km"].isin([0.0, 5.0, 10.0, 33.0])
+    df["fixed_depth"] = df["depth_km"].isin(FIXED_DEPTHS)
 
     # --- Mc ---
     mc = magnitude_of_completeness(df["magnitude"].to_numpy())
@@ -113,7 +116,7 @@ def preprocess(df: pd.DataFrame) -> tuple[pd.DataFrame, dict, pd.DataFrame]:
                            "yil": df["time_utc"].dt.tz_convert("Europe/Istanbul").dt.year.to_numpy(),
                            "mag_group": df["mag_group"].to_numpy()})
     df = df[df["magnitude"] >= mc - 1e-9].reset_index(drop=True)
-    log("Tamamlanmışlık (Mc)", f"Mc = {mc:.1f}; altındaki (eksik kaydedilmiş) depremler analizden çıkarıldı", n, len(df))
+    log("Tamamlanmışlık (Mc)", f"Mc = {mc:.1f}; altındaki depremler analizden çıkarıldı", n, len(df))
 
     # --- Türetilmiş öznitelikler ---
     local = df["time_utc"].dt.tz_convert("Europe/Istanbul")
@@ -126,6 +129,7 @@ def preprocess(df: pd.DataFrame) -> tuple[pd.DataFrame, dict, pd.DataFrame]:
     df["donem"] = pd.cut(df["yil"], [1989, 1999, 2009, 2019, 2100],
                          labels=["1990-1999", "2000-2009", "2010-2019", "2020+"]).astype(str)
     df["derinlik_sinifi"] = pd.cut(df["depth_km"], DEPTH_BINS, labels=DEPTH_LABELS, right=False).astype(str)
+    df.loc[df["fixed_depth"], "derinlik_sinifi"] = FIXED_DEPTH_LABEL
     df["buyukluk_sinifi"] = pd.cut(df["magnitude"], MAG_BINS, labels=MAG_LABELS, right=False).astype(str)
     df["onceki_olaydan_saat"] = df["time_utc"].diff().dt.total_seconds() / 3600
 

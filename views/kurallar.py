@@ -2,7 +2,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from src.preprocess import DEPTH_LABELS, MAG_LABELS
+from src.preprocess import DEPTH_LABELS, FIXED_DEPTH_LABEL, MAG_LABELS
 from src.rules import ATTRIBUTES, independence_check, mine_rules
 from src.ui import T, chart, ders_notu, load_all, page_header, sayi, style, tablo, tam, yuzde
 
@@ -64,9 +64,14 @@ with ders_notu("Destek, güven, lift ve FP-Growth"):
     )
 
 c1, c2 = st.columns([3, 2])
-attrs = c1.multiselect("Kullanılacak öznitelikler", list(ATTRIBUTES), default=list(ATTRIBUTES),
+# Mevsim ve gün dilimi varsayılan olarak kapalı: ki-kare testi bunların büyüklükle ilişkisiz olduğunu gösteriyor
+# (Bulgular sayfası), tabloda varsayılan olarak görünmeleri bununla çelişirdi. İstenirse elle eklenebilir.
+attrs = c1.multiselect("Kullanılacak öznitelikler", list(ATTRIBUTES),
+                       default=[a for a in ATTRIBUTES if a not in ("mevsim", "gun_dilimi")],
                        format_func=lambda c: ATTRIBUTES[c], placeholder="Öznitelik seç",
-                       help="Sepetlere hangi özelliklerin gireceği. En az iki tane seçilmeli.")
+                       help="Sepetlere hangi özelliklerin gireceği. En az iki tane seçilmeli. Mevsim ve gün dilimi "
+                            "varsayılan olarak kapalı (ki-kare testine göre büyüklükle ilişkisizler) ama eklenebilir. "
+                            f"Derinliği '{FIXED_DEPTH_LABEL}' olan ana şoklarda derinlik sepete girmez.")
 target = c2.selectbox("Sağ tarafta (ise) olsun", ["Hepsi"] + [ATTRIBUTES[a] for a in attrs],
                       help="Örneğin yalnızca artçı sayısını açıklayan kuralları görmek için 'Artçı' seç.")
 c1, c2, c3, c4, c5 = st.columns(5)
@@ -158,7 +163,7 @@ else:
     st.info(f"p ≥ 0,05: **{ATTRIBUTES[a]}** ile **{ATTRIBUTES[b]}** arasında anlamlı bir ilişki bulunamadı. "
             "Bu tür bir kural çıksa bile tesadüf olarak yorumlanmalı.", icon=":material/info:")
 tab = res["table"]
-ORDERS = {"buyukluk_sinifi": MAG_LABELS, "derinlik_sinifi": DEPTH_LABELS,
+ORDERS = {"buyukluk_sinifi": MAG_LABELS, "derinlik_sinifi": DEPTH_LABELS + [FIXED_DEPTH_LABEL],
           "mevsim": ["İlkbahar", "Yaz", "Sonbahar", "Kış"],
           "artci_sinifi": ["Artçı yok", "Az artçı (1-9)", "Çok artçı (10+)"],
           "gun_dilimi": ["Gece (00-06)", "Sabah (06-12)", "Öğleden sonra (12-18)", "Akşam (18-24)"]}

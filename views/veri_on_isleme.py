@@ -4,17 +4,29 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.ui import PALETTE, T, chart, ders_notu, load_all, page_header, sayi, style, tablo, yuzde
+from src import config as C
+from src.ui import PALETTE, T, chart, ders_notu, load_all, page_header, sayi, style, tablo, tam, yuzde
 
 df, ms, meta, pre_mc = load_all()
 t = T()   # oturumun teması (koyu / açık)
 
+
+@st.cache_data(show_spinner=False)
+def kaynak_katalog_ozeti() -> tuple[int, int]:
+    """Hazır birleşik katalogdaki kayıt sayısı ve M < 3,0 olanların sayısı (katalog M ≥ 3 ile süzülü geliyor)."""
+    m = pd.read_parquet(C.DEFAULT_RAW, columns=["magnitude"])["magnitude"]
+    return len(m), int((m < 3.0).sum())
+
 page_header("Veri ve Ön İşleme", "Analiz · Hazırlık", meta)
+KATALOG_URL = "https://github.com/Ayberkrk/turkiye-deprem-verisi"
+intro = (
+    "Verinin büyük kısmı, USGS, EMSC ve ISC kayıtlarının birleştirilip tekrarlardan arındırıldığı hazır bir "
+    f"**Türkiye kataloğundan** geliyor (kaynak: [Ayberkrk/turkiye-deprem-verisi]({KATALOG_URL})). Bu kataloğun "
+    "bittiği tarih ile AFAD arşivinin başladığı tarih arasındaki boşluk **EMSC**'den dolduruluyor; **AFAD** ise "
+    "yalnızca son dönemi ekliyor. Hangi parçanın hangi tarihleri kapsadığı yukarıdaki *Veri* etiketinde yazıyor."
+)
 if meta.get("mod") == "canli":
-    intro = ("Veri AFAD'ın deprem servisinden canlı olarak çekiliyor ve her güncellemede aşağıdaki adımlardan "
-             "yeniden geçiriliyor.")
-else:
-    intro = "Ham katalog birden fazla kurumun (USGS, EMSC, ISC) kayıtlarının birleşimidir."
+    intro += " Son dönem AFAD'dan canlı güncelleniyor ve veri her güncellemede aşağıdaki adımlardan yeniden geçiriliyor."
 st.markdown(intro + " Her adımın kaç kaydı etkilediği tabloda görülüyor.")
 
 ders_notu("Veri ön işleme ve KDD süreci", """
@@ -23,9 +35,9 @@ Bu projede her adımın karşılığı:
 
 | KDD adımı | Ne demek? | Bu projede |
 |---|---|---|
-| **Veri bütünleştirme** | Farklı kaynaklardaki verinin tek tabloda birleştirilmesi | USGS, EMSC, ISC ve AFAD katalogları ortak şemaya çevrilip birleştirildi |
+| **Veri bütünleştirme** | Farklı kaynaklardaki verinin tek tabloda birleştirilmesi | Hazır birleşik katalog (USGS + EMSC + ISC) alındı, üzerine EMSC (boşluk dönemi) ve AFAD (son dönem) verisi ortak şemaya çevrilip eklendi |
 | **Veri temizleme** | Eksik, hatalı, tekrarlı ve aykırı kayıtların ayıklanması | Boş koordinat/büyüklük, aynı kimlik, *yakın tekrar* (aynı deprem iki kurumdan), 200 km'den derin kayıtlar |
-| **Veri indirgeme** | Analizle ilgisiz ya da güvenilmez kısmın çıkarılması | Türkiye kutusu dışı kayıtlar ve Mc altındaki (eksik kaydedilmiş) küçük depremler |
+| **Veri indirgeme** | Analizle ilgisiz ya da güvenilmez kısmın çıkarılması | Türkiye kutusu dışı kayıtlar ve Mc altındaki küçük depremler |
 | **Veri dönüştürme** | Yeni öznitelik türetme, ayrıklaştırma (sürekliyi kategoriye çevirme) | Derinlik ve büyüklük sınıfları, mevsim, gün dilimi, dönem; konumlar km düzlemine çevrildi |
 
 **Neden ayrıklaştırma?** Birliktelik kuralları (FP-Growth) sayılarla değil *öğelerle* çalışır.
@@ -68,9 +80,13 @@ fig.add_vline(x=mc, line_color=t.text2, line_dash="dot",
 fig.update_yaxes(type="log", title="Deprem sayısı (log)")
 fig.update_xaxes(title="Büyüklük")
 chart(style(fig, 420))
+n_kaynak, n_kaynak_alt3 = kaynak_katalog_ozeti()
 st.markdown(
-    f"- **Mc (tamamlanmışlık büyüklüğü):** Maksimum eğrilik yöntemiyle **{sayi(mc, 1)}** bulundu. Bu değerin altındaki "
-    "depremler ağ tarafından eksik kaydedildiği için (grafikte sol tarafta sayıların düşmesi) analizden çıkarıldı.\n"
+    f"- **Mc (tamamlanmışlık büyüklüğü):** Maksimum eğrilik yöntemiyle **{sayi(mc, 1)}** bulundu ve bu değerin "
+    "altındaki depremler analizden çıkarıldı. Bu değer dikkatle yorumlanmalı: kaynak katalog zaten **M ≥ 3,0** ile "
+    f"süzülmüş geliyor ({tam(n_kaynak)} kaydın yalnızca {tam(n_kaynak_alt3)} tanesi 3,0'ın altında), "
+    f"Mc = {sayi(mc, 1)} de bu kesimin hemen üstü. 1990'larda gerçek tamamlanmışlık muhtemelen daha yüksekti "
+    "(~3,5–3,6); o dönemin deprem sayıları bu yüzden dikkatle yorumlanmalı.\n"
     f"- **b-değeri:** Aki-Utsu en çok olabilirlik yöntemiyle **{sayi(b, 3)} ± {sayi(meta['b_hata'], 3)}**. Tektonik "
     "bölgeler için literatürde ~1 beklenir; sonuç bununla uyumlu, yani temizlenmiş katalog tutarlı görünüyor."
 )
@@ -104,7 +120,8 @@ with c2:
     chart(style(fig, 320))
     st.caption(f"Depremlerin {yuzde(meta['sabit_derinlik_orani'])} kadarı tam 0, 5, 10 veya 33 km'de. Bunlar "
                "gerçek ölçüm değil, derinliğin çözülemediği durumlarda kurumların atadığı varsayılan değerler. "
-               "Derinlik sınıflarını yorumlarken bu dikkate alındı.")
+               "Bu yüzden bu depremler ayrı bir **Belirsiz (sabit derinlik)** sınıfına alındı ve birliktelik "
+               "kurallarına derinlik öğesi olarak girmiyor.")
 
 st.subheader("Türetilmiş öznitelikler")
 st.markdown(

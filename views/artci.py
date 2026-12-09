@@ -30,7 +30,8 @@ Ayıklanmazsa:
 Bu yüzden veri madenciliği adımlarından önce katalog **ana şoklara indirgenir** (sismolojide *declustering*).
 Gardner-Knopoff yöntemi her depreme büyüklüğüne bağlı bir **zaman-mesafe penceresi** tanır; büyükten küçüğe
 gidilerek bir depremin penceresine düşen daha küçük depremler onun *artçısı* (önceyse *öncüsü*) olarak
-etiketlenir. Pencere boyutları aşağıdaki tabloda.
+etiketlenir. Pencere boyutları aşağıdaki tabloda. Öncüler için süre penceresi en fazla **30 gün**: tam
+pencere geriye doğru uygulanınca (M7+'da ~950 gün) yıllar önceki bağımsız depremler de öncü sayılırdı.
 """)
 
 with st.expander("Gardner-Knopoff pencere boyutları"):
