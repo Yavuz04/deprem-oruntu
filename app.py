@@ -2,9 +2,28 @@
 
 Çalıştırma:  streamlit run app.py
 """
+import sys
+from pathlib import Path
+
 import streamlit as st
 
-from src.ui import T, inject_css, load_all, render_data_status, tema_secici
+
+def _guncel_src():
+    """src/ paketi bellekte eski kalmasın. Streamlit Cloud yeni commit'i çektiğinde sayfa dosyalarını diskten
+    yeniden okuyor ama içe aktarılmış src modüllerini her zaman bellekten atmıyor; o zaman yarısı yeni yarısı eski
+    kod çalışıyor (ör. yeni sayfa, eski ui.py'de olmayan bir rengi arayıp KeyError veriyordu). Dosyaların değişim
+    zamanları içe aktarıldıkları andakinden farklıysa src modülleri atılır ve diskten yeniden yüklenir."""
+    imza = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in (Path(__file__).parent / "src").glob("*.py")))
+    paket = sys.modules.get("src")
+    if paket is not None and getattr(paket, "_dz_imza", None) != imza:
+        for ad in [ad for ad in sys.modules if ad == "src" or ad.startswith("src.")]:
+            sys.modules.pop(ad, None)
+    import src
+    src._dz_imza = imza
+
+
+_guncel_src()
+from src.ui import T, inject_css, load_all, render_data_status, tema_secici  # noqa: E402  (önce _guncel_src)
 
 GITHUB = "https://github.com/Yavuz04/deprem-oruntu"
 
