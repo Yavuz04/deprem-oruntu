@@ -4,7 +4,7 @@
 """
 import streamlit as st
 
-from src.ui import inject_css, load_all, render_data_status
+from src.ui import T, inject_css, load_all, render_data_status, tema_secici
 
 GITHUB = "https://github.com/Yavuz04/deprem-oruntu"
 
@@ -13,7 +13,7 @@ st.set_page_config(
     menu_items={"About": f"**Türkiye Deprem Verisinden Örüntü Madenciliği**\n\nKaynak kod: {GITHUB}"},
 )
 inject_css()
-st.logo("assets/logo.svg", size="large")
+st.logo(T().logo, size="large")
 
 # Menü bölümlere ayrıldı: kullanıcı nerede olduğunu ve analizlerin sırasını tek bakışta görür
 pages = {
@@ -36,6 +36,7 @@ _, _, meta, _ = load_all()          # ilk açılışta AFAD arşivini kurar / g�
 render_data_status(meta)
 with st.sidebar:
     st.divider()
+    tema_secici()
     st.caption("Sayfalardaki **Yöntem notu** kutuları kullanılan yöntemleri adım adım anlatır.\n\n"
                f"[Kaynak kod (GitHub)]({GITHUB})")
 nav.run()

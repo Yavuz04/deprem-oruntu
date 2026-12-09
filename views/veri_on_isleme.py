@@ -4,9 +4,10 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.ui import INK, PALETTE, TEXT2, chart, ders_notu, load_all, page_header, sayi, style, tablo, yuzde
+from src.ui import PALETTE, T, chart, ders_notu, load_all, page_header, sayi, style, tablo, yuzde
 
 df, ms, meta, pre_mc = load_all()
+t = T()   # oturumun teması (koyu / açık)
 
 page_header("Veri ve Ön İşleme", "Analiz · Hazırlık", meta)
 if meta.get("mod") == "canli":
@@ -61,8 +62,8 @@ fig = go.Figure()
 fig.add_bar(x=bins, y=noncum, name="Her büyüklükteki deprem sayısı", marker_color=PALETTE[0], opacity=0.55)
 fig.add_scatter(x=bins, y=cum, name="Kümülatif (≥ M)", mode="markers", marker=dict(color=PALETTE[1], size=8))
 fig.add_scatter(x=fit_x, y=10 ** (a - b * fit_x), name=f"Gutenberg-Richter uyumu (b = {sayi(b, 2)})",
-                mode="lines", line=dict(color=INK, width=2, dash="dash"))
-fig.add_vline(x=mc, line_color=TEXT2, line_dash="dot",
+                mode="lines", line=dict(color=t.ink, width=2, dash="dash"))
+fig.add_vline(x=mc, line_color=t.text2, line_dash="dot",
               annotation_text=f"Mc = {sayi(mc, 1)}", annotation_position="top right")
 fig.update_yaxes(type="log", title="Deprem sayısı (log)")
 fig.update_xaxes(title="Büyüklük")

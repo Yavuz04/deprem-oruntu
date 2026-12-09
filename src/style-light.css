@@ -1,0 +1,26 @@
+/* Açık tema: style.css'teki değişkenleri ezer, başka kural içermez.
+   Cam paneller beyaz ve yarı saydam; derinliği gölge veriyor (koyu temada iç parlama veriyordu).
+   Yazı renkleri #f4f5f8 zeminde WCAG AA (≥ 4,5:1) sağlar. */
+:root {
+  --dz-bg: #f4f5f8;
+  --dz-glow-1: rgba(229, 72, 156, 0.10);
+  --dz-glow-2: rgba(51, 140, 237, 0.08);
+  --dz-glass: rgba(255, 255, 255, 0.72);
+  --dz-glass-strong: rgba(15, 17, 22, 0.035);
+  --dz-glass-border: rgba(15, 17, 22, 0.08);
+  --dz-line-soft: rgba(15, 17, 22, 0.06);
+  --dz-glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --dz-panel-shadow: 0 1px 2px rgba(15, 17, 22, 0.04), 0 16px 32px -20px rgba(15, 17, 22, 0.18);
+  --dz-sidebar: rgba(236, 238, 242, 0.92);
+  --dz-overlay: rgba(255, 255, 255, 0.8);
+  --dz-accent: #e5489c;
+  --dz-accent-text: #c42f82;
+  --dz-accent-soft: rgba(229, 72, 156, 0.12);
+  --dz-ink: #191b22;
+  --dz-ink-2: #5b6270;
+  --dz-ink-3: #6b717d;
+  --dz-live-bg: rgba(10, 172, 35, 0.12);
+  --dz-live-fg: #0a7a1c;
+  --dz-off-bg: rgba(210, 142, 5, 0.14);
+  --dz-off-fg: #8a5a00;
+}

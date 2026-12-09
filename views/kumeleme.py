@@ -12,10 +12,11 @@ from src.clustering import (NOISE, cluster_summary, k_distance, name_clusters, q
                             run_dbscan, run_kmeans)
 from src.config import EARTH_RADIUS_KM
 from src.geo import to_xy_km
-from src.ui import (INK, PALETTE, TEXT2, chart, cluster_colors, ders_notu, load_all, map_layout, page_header, sayi,
-                    style, tablo, tam, yuzde)
+from src.ui import (PALETTE, T, chart, cluster_colors, ders_notu, load_all, map_layout, page_header, sayi, style,
+                    tablo, tam, yuzde)
 
 df, ms, meta, _ = load_all()
+t = T()   # oturumun teması (koyu / açık)
 
 page_header("Deprem Bölgeleri: Mekânsal Kümeleme", "Analiz 1 · Kümeleme", meta)
 st.markdown(
@@ -73,8 +74,9 @@ lab_km, names_km, q_km = kmeans_cached(data, k)
 
 
 @st.cache_data(show_spinner=False, max_entries=16)
-def cluster_map(data, labels, names, color_all, light=False):
+def cluster_map(data, labels, names, color_all, light=False, tema=None):
     """Küme haritası. Önbellekte tutulur: aynı ayarlarla sayfa tekrar çizilirken yeniden kurulmaz.
+    tema: yalnızca önbellek anahtarı için (renkler temaya bağlı; koyu ve açık haritalar ayrı saklanır).
 
     light=True: karşılaştırma sekmesindeki küçük haritalar için üzerine gelince bilgi göstermeyen,
     tarayıcıya çok daha az veri gönderen sürüm.
@@ -160,10 +162,10 @@ def tab_dbscan():
     core, border, noise = nokta_turleri(data, eps, min_samples, lab_db)
     st.caption(f"Nokta türleri: **{tam(core)}** çekirdek · **{tam(border)}** sınır · **{tam(noise)}** gürültü "
                f"(toplam {tam(len(data))} deprem)")
-    fig, d_db = cluster_map(data, lab_db, names_db, color_all)
+    fig, d_db = cluster_map(data, lab_db, names_db, color_all, tema=t.ad)
     chart(fig)
     st.caption("Kümeler, ağırlık merkezine en yakın il veya bölgenin adıyla isimlendirildi. Gri noktalar 9. ve "
-               "sonraki kümeler, zemine yakın koyu gri noktalar gürültü (hiçbir yoğun bölgeye ait olmayan depremler).")
+               "sonraki kümeler, zemine yakın soluk gri noktalar gürültü (hiçbir yoğun bölgeye ait olmayan depremler).")
     st.subheader("Küme özetleri")
     summary = cluster_summary(d_db, "Küme").rename(columns={
         "deprem_sayisi": "Deprem", "ort_buyukluk": "Ort. büyüklük", "en_buyuk": "En büyük",
@@ -242,7 +244,7 @@ def tab_kmeans():
     metrik_satiri(k, 0.0, q_km, k_etiket="Küme sayısı (k)",
                   gurultu_help="K-Means her noktayı mutlaka bir kümeye atar; gürültü kavramı yoktur.")
     # K-Means'te gürültü olmadığı için gri kümeler yanıltıcı olur: tüm kümeler renkli
-    fig, _ = cluster_map(data, lab_km, names_km, True)
+    fig, _ = cluster_map(data, lab_km, names_km, True, tema=t.ad)
     chart(fig)
     st.caption("K-Means'te gürültü olmadığı için tüm kümeler renklendirildi (8 renk tekrar eder; açıklamada en büyük "
                "8 küme var, diğerlerinin adı üzerine gelince görünür). K-Means alanı **Voronoi hücrelerine** böler: "
@@ -270,10 +272,10 @@ def tab_kmeans():
     # merkezlerin şimdiye kadarki yolu
     for j in range(k_demo):
         path = np.array([(h[0][0][j], h[0][1][j]) for h in hist[:step]])
-        fig.add_scattermap(lat=path[:, 0], lon=path[:, 1], mode="lines", line=dict(color=INK, width=2),
+        fig.add_scattermap(lat=path[:, 0], lon=path[:, 1], mode="lines", line=dict(color=t.ink, width=2),
                            showlegend=False, hoverinfo="skip")
     fig.add_scattermap(lat=clat, lon=clon, mode="markers", name="Merkezler",
-                       marker=dict(size=16, color=INK, symbol="circle"),
+                       marker=dict(size=16, color=t.ink, symbol="circle"),
                        hovertemplate="Merkez<extra></extra>")
     c1, c2 = st.columns([3, 1])
     with c1:
@@ -286,11 +288,11 @@ def tab_kmeans():
                   # delta işaretle başlamalı ki Streamlit oku doğru yöne çevirsin
                   delta=(f"{'-' if change < 0 else '+'}%{sayi(abs(change), 1)}" if change is not None else None),
                   delta_color="inverse", help="Küme içi kareler toplamı; her iterasyonda azalır ya da aynı kalır.")
-        st.caption("Beyaz çizgiler merkezlerin başlangıçtan bu yana izlediği yol. İlk adımlarda merkezler hızla "
+        st.caption("Çizgiler merkezlerin başlangıçtan bu yana izlediği yol. İlk adımlarda merkezler hızla "
                    "yer değiştirir, sonra yerine oturur.")
     sse_all = pd.DataFrame({"İterasyon": range(1, len(hist) + 1), "SSE (milyon km²)": [h[2] / 1e6 for h in hist]})
     fig = px.line(sse_all, x="İterasyon", y="SSE (milyon km²)", markers=True, color_discrete_sequence=[PALETTE[0]])
-    fig.add_vline(x=step, line_dash="dot", line_color=TEXT2)
+    fig.add_vline(x=step, line_dash="dot", line_color=t.text2)
     fig.update_layout(title="SSE iterasyonlarla azalır")
     chart(style(fig, 240, legend=False), key="sse_iter")
 
@@ -310,7 +312,7 @@ def tab_kmeans():
                     name="Silhouette", row=1, col=2, hovertemplate="k = %{x}<br>silhouette = %{y:.3f}<extra></extra>")
     if k <= 40:
         for col in (1, 2):
-            fig.add_vline(x=k, line_dash="dot", line_color=TEXT2, row=1, col=col)
+            fig.add_vline(x=k, line_dash="dot", line_color=t.text2, row=1, col=col)
     fig.update_xaxes(title="k")
     fig.update_yaxes(title="SSE (milyon km²)", row=1, col=1)
     chart(style(fig, 320, legend=False), key="dirsek")
@@ -368,10 +370,10 @@ def tab_karsilastirma():
     a, b = st.columns(2)
     with a:
         st.markdown("**DBSCAN**")
-        chart(cluster_map(data, lab_db, names_db, color_all, light=True)[0], key="cmp_db")
+        chart(cluster_map(data, lab_db, names_db, color_all, light=True, tema=t.ad)[0], key="cmp_db")
     with b:
         st.markdown("**K-Means**")
-        chart(cluster_map(data, lab_km, names_km, True, light=True)[0], key="cmp_km")
+        chart(cluster_map(data, lab_km, names_km, True, light=True, tema=t.ad)[0], key="cmp_km")
 
 
 # ------------------------------------------------------------------ eps seçimi
@@ -392,7 +394,7 @@ def tab_eps():
     idx = np.unique(np.r_[np.arange(0, len(dist), step), len(dist) - 1])
     kdf = pd.DataFrame({"Sıra": idx, "Mesafe (km)": dist[idx]})
     fig = px.line(kdf, x="Sıra", y="Mesafe (km)", color_discrete_sequence=[PALETTE[0]])
-    fig.add_hline(y=eps, line_dash="dot", line_color=TEXT2, annotation_text=f"seçili eps = {eps} km")
+    fig.add_hline(y=eps, line_dash="dot", line_color=t.text2, annotation_text=f"seçili eps = {eps} km")
     fig.update_yaxes(range=[0, min(150, float(np.percentile(dist, 99)))])
     fig.update_xaxes(title="Depremler (komşu mesafesine göre sıralı)")
     chart(style(fig, 380, legend=False))

@@ -14,28 +14,69 @@ from . import afad
 from . import config as C
 from .pipeline import run_pipeline
 
-# ---------------------------------------------------------------- Tasarım sistemi (koyu tema)
-# Değerler .streamlit/config.toml ve src/style.css ile aynı.
-# Kategorik palet koyu zemin (#15171d) için doğrulandı: komşu renkler renk körlüğü (CVD ΔE ≥ 11) ve normal
-# görüş (ΔE ≥ 17) testlerini geçiyor. Sıra sabit, döngüye girmez; 9. küme "Diğer" (gri) olur.
+# ---------------------------------------------------------------- Tasarım sistemi
+# Değerler .streamlit/config.toml ve src/style.css / style-light.css ile aynı.
+# Kategorik palet hem koyu (#15171d) hem açık (#ffffff) zeminde doğrulandı: komşu renkler renk körlüğü
+# (CVD ΔE ≥ 11) ve normal görüş (ΔE ≥ 17) testlerini geçiyor. Sıra sabit, döngüye girmez; 9. küme "Diğer" olur.
+# Renk varlığa bağlı kalsın diye iki temada da aynı palet kullanılıyor.
 PALETTE = ["#e5489c", "#e76624", "#00a888", "#d28e05", "#338ced", "#0aac23", "#9887ef", "#eb6263"]
 # Olay türleri haritada (tüm çiftler yan yana gelebilir) de ayırt edilsin diye ayrı doğrulanmış üçlü
 EVENT_COLORS = {"Ana şok": "#e5489c", "Artçı": "#338ced", "Öncü": "#d28e05"}
 EVENT_ORDER = ["Ana şok", "Artçı", "Öncü"]
 ACCENT = "#e5489c"
-OTHER = "#5b6272"     # "Diğer kümeler"
-NOISE = "#363b46"     # gürültü noktaları (zemine yakın, geri planda kalır)
-INK = "#eceef3"       # birincil metin / koyu zeminde vurgu çizgileri
-TEXT2 = "#a3a9b6"     # ikincil metin, kılavuz çizgileri
-SURFACE = "#111318"   # çubuklar arasındaki boşluk rengi (panel zemini)
-GRID = "rgba(255,255,255,0.06)"
-AXIS = "rgba(255,255,255,0.14)"
-# Sıralı (büyüklük) skala: tek ton magenta, koyudan (zemine yakın, "az") açığa ("çok")
-SEQ = ["#2a1424", "#4a1a3c", "#71205a", "#9c2a7a", "#c83a91", "#e5489c", "#ef7cb8", "#f6b0d5"]
-# Etiketsiz altlık: hazır altlıkların ülke adları İngilizce ("TURKEY", "SYRIA"). Yer adlarını aşağıda Türkçe ekliyoruz.
-MAP_STYLE = os.environ.get("MAP_STYLE", "carto-darkmatter-nolabels")
-_CSS = Path(__file__).with_name("style.css")
 MAP_CENTER = {"lat": 39.0, "lon": 35.25}
+_CSS = Path(__file__).with_name("style.css")
+_CSS_LIGHT = Path(__file__).with_name("style-light.css")
+
+# Temaya bağlı renkler. "seq" ve "heat" skalaları iki temada da "az → çok" sırasında: az olan zemine
+# yakın (geri planda), çok olan zemine en zıt renk. Böylece kullanan kod temadan bağımsız kalır.
+# Etiketsiz harita altlığı: hazır altlıkların ülke adları İngilizce; yer adlarını Türkçe biz ekliyoruz.
+TEMALAR = {
+    "koyu": dict(
+        ad="koyu", ink="#eceef3", text="#c9ced8", text2="#a3a9b6", surface="#111318",
+        grid="rgba(255,255,255,0.06)", axis="rgba(255,255,255,0.14)",
+        other="#5b6272", noise="#363b46",                   # "Diğer kümeler" ve gürültü noktaları
+        map_style="carto-darkmatter-nolabels", city="#b4bac6", region="#5f6675",
+        legend_bg="rgba(14,16,21,0.78)", line="rgba(255,255,255,0.08)",
+        hover_bg="#1b1e26", hover_border="rgba(255,255,255,0.14)",
+        seq=["#2a1424", "#4a1a3c", "#71205a", "#9c2a7a", "#c83a91", "#e5489c", "#ef7cb8", "#f6b0d5"],
+        heat=[(0, "rgba(229,72,156,0)"), (0.15, "rgba(113,32,90,0.5)"), (0.4, "#9c2a7a"), (0.7, "#e5489c"),
+              (0.92, "#f6b0d5"), (1, "#ffffff")],
+        ring="236,238,243", logo="assets/logo.svg",
+    ),
+    "acik": dict(
+        ad="acik", ink="#1d2029", text="#3f4550", text2="#5b6270", surface="#ffffff",
+        grid="rgba(15,17,22,0.07)", axis="rgba(15,17,22,0.18)",
+        other="#9aa4b2", noise="#d5d9df",
+        map_style="carto-positron-nolabels", city="#3f4550", region="#8b95a3",
+        legend_bg="rgba(255,255,255,0.88)", line="rgba(15,17,22,0.08)",
+        hover_bg="#ffffff", hover_border="rgba(15,17,22,0.12)",
+        seq=["#fbe6f1", "#f7c7e0", "#f09fca", "#e66fae", "#d9469a", "#c42f82", "#9c2a7a", "#71205a"],
+        heat=[(0, "rgba(229,72,156,0)"), (0.15, "rgba(240,159,202,0.45)"), (0.4, "#e66fae"), (0.7, "#c42f82"),
+              (0.92, "#71205a"), (1, "#4a1a3c")],
+        ring="196,47,130", logo="assets/logo-light.svg",
+    ),
+}
+TEMA_COOKIE = "dz_tema"
+
+
+def tema_adi() -> str:
+    """Bu oturumun teması: düğmeyle seçilen, yoksa tarayıcıdaki çerez, o da yoksa koyu."""
+    if "dz_tema" not in st.session_state:
+        st.session_state["dz_tema"] = "acik" if st.context.cookies.get(TEMA_COOKIE) == "acik" else "koyu"
+    return st.session_state["dz_tema"]
+
+
+class _Tema(dict):
+    __getattr__ = dict.__getitem__
+
+
+def T() -> _Tema:
+    """Geçerli temanın renkleri: T().ink, T().seq ... (oturuma özel; iki ziyaretçi birbirini etkilemez)."""
+    t = _Tema(TEMALAR[tema_adi()])
+    if os.environ.get("MAP_STYLE"):
+        t["map_style"] = os.environ["MAP_STYLE"]
+    return t
 
 # Haritalara eklenen Türkçe yer adları
 MAJOR_CITIES = ["İstanbul", "Ankara", "İzmir", "Bursa", "Antalya", "Adana", "Konya", "Kayseri", "Samsun",
@@ -219,29 +260,36 @@ def render_data_status(meta: dict):
 
 
 FONT = "Inter, Segoe UI, sans-serif"
-HOVER = dict(bgcolor="#1b1e26", bordercolor="rgba(255,255,255,0.14)", font=dict(family=FONT, size=12, color=INK))
-MODEBAR = dict(bgcolor="rgba(0,0,0,0)", color="#6c7280", activecolor=ACCENT)
+
+
+def _hover(t) -> dict:
+    return dict(bgcolor=t.hover_bg, bordercolor=t.hover_border, font=dict(family=FONT, size=12, color=t.ink))
+
+
+def _modebar(t) -> dict:
+    return dict(bgcolor="rgba(0,0,0,0)", color=t.text2, activecolor=ACCENT)
 
 
 def style(fig: go.Figure, height: int = 380, legend: bool = True) -> go.Figure:
     """Grafiklerin ortak görünümü: şeffaf zemin (cam panelin üstünde durur), sessiz eksen ve kılavuzlar."""
+    t = T()
     fig.update_layout(
         height=height, margin=dict(l=10, r=10, t=40, b=10),
-        font=dict(family=FONT, size=13, color="#c9ced8"),
+        font=dict(family=FONT, size=13, color=t.text),
         plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title=None) if legend else None,
-        showlegend=legend, hoverlabel=HOVER, modebar=MODEBAR,
+        showlegend=legend, hoverlabel=_hover(t), modebar=_modebar(t),
         colorway=PALETTE, separators=",.",          # Türkçe: ondalık virgül, binlik nokta
         barcornerradius=4,                           # çubukların veri ucu yuvarlak, taban düz
     )
-    fig.update_coloraxes(colorbar=dict(outlinewidth=0, thickness=12, tickfont=dict(color=TEXT2)))
+    fig.update_coloraxes(colorbar=dict(outlinewidth=0, thickness=12, tickfont=dict(color=t.text2)))
     if fig.layout.title.text:  # başlık ve lejant üst üste binmesin
         fig.update_layout(margin=dict(t=80), title=dict(x=0, xanchor="left", y=0.97, yanchor="top",
-                                                         font=dict(size=14, color=INK)))
+                                                         font=dict(size=14, color=t.ink)))
         if legend:
             fig.update_layout(legend=dict(y=1.0, yanchor="bottom"))
-    fig.update_xaxes(showgrid=False, linecolor=AXIS, ticks="outside", tickcolor=AXIS, zeroline=False)
-    fig.update_yaxes(gridcolor=GRID, zeroline=False, linecolor=AXIS)
+    fig.update_xaxes(showgrid=False, linecolor=t.axis, ticks="outside", tickcolor=t.axis, zeroline=False)
+    fig.update_yaxes(gridcolor=t.grid, zeroline=False, linecolor=t.axis)
     if fig.layout.yaxis.type == "log":  # log eksende yalnızca 10'un kuvvetleri
         fig.update_yaxes(dtick=1)
     if fig.layout.xaxis.type == "log":
@@ -260,34 +308,37 @@ def _place_labels(zoom: float) -> list[go.Scattermap]:
     layer = lambda pts, size, color: go.Scattermap(
         lat=[p[1][0] for p in pts], lon=[p[1][1] for p in pts], text=[p[0] for p in pts], mode="text",
         textfont=dict(size=size, color=color), hoverinfo="skip", showlegend=False, name="Yer adları")
-    return [layer([(n, C.CITIES[n]) for n in names], 11, "#b4bac6"),
-            layer(list(REGION_LABELS.items()), 12, "#5f6675")]
+    t = T()
+    return [layer([(n, C.CITIES[n]) for n in names], 11, t.city),
+            layer(list(REGION_LABELS.items()), 12, t.region)]
 
 
 def map_layout(fig: go.Figure, height: int = 520, zoom: float = 4.3, labels: bool = True) -> go.Figure:
+    t = T()
     if labels:
         fig.add_traces(_place_labels(zoom))
-    fig.update_layout(map=dict(style=MAP_STYLE, center=MAP_CENTER, zoom=zoom),
+    fig.update_layout(map=dict(style=t.map_style, center=MAP_CENTER, zoom=zoom),
                       height=height, margin=dict(l=0, r=0, t=0, b=0), separators=",.",
-                      paper_bgcolor=SURFACE, font=dict(family=FONT, color="#c9ced8"),
-                      hoverlabel=HOVER, modebar=MODEBAR,
-                      legend=dict(bgcolor="rgba(14,16,21,0.78)", bordercolor="rgba(255,255,255,0.08)",
-                                  borderwidth=1, font=dict(color=INK), x=0.01, y=0.99, title=None))
-    fig.update_coloraxes(colorbar=dict(outlinewidth=0, thickness=12, bgcolor="rgba(14,16,21,0.78)",
-                                       tickfont=dict(color=TEXT2), title_font_color=INK))
+                      paper_bgcolor=t.surface, font=dict(family=FONT, color=t.text),
+                      hoverlabel=_hover(t), modebar=_modebar(t),
+                      legend=dict(bgcolor=t.legend_bg, bordercolor=t.line,
+                                  borderwidth=1, font=dict(color=t.ink), x=0.01, y=0.99, title=None))
+    fig.update_coloraxes(colorbar=dict(outlinewidth=0, thickness=12, bgcolor=t.legend_bg,
+                                       tickfont=dict(color=t.text2), title_font_color=t.ink))
     return fig
 
 
 def cluster_colors(names_by_size: list[str], noise_name: str, top_n: int = 8, color_all: bool = False) -> dict:
-    """En büyük top_n kümeye paletten sabit renk; diğerleri gri, gürültü açık gri."""
+    """En büyük top_n kümeye paletten sabit renk; diğerleri gri, gürültü zemine yakın gri."""
+    t = T()
     colors = {}
     real = [n for n in names_by_size if n != noise_name]
     for i, n in enumerate(real):
         if color_all:
             colors[n] = PALETTE[i % len(PALETTE)]
         else:
-            colors[n] = PALETTE[i] if i < top_n else OTHER
-    colors[noise_name] = NOISE
+            colors[n] = PALETTE[i] if i < top_n else t.other
+    colors[noise_name] = t.noise
     return colors
 
 
@@ -304,8 +355,52 @@ def source_note(meta: dict):
 
 # ---------------------------------------------------------------- Arayüz bileşenleri
 def inject_css():
-    """Tasarım sisteminin CSS'ini sayfaya ekler (app.py her çalışmada bir kez çağırır)."""
-    st.html(f"<style>{_CSS.read_text(encoding='utf-8')}</style>")
+    """Tasarım sisteminin CSS'ini sayfaya ekler (app.py her çalışmada bir kez çağırır).
+    Açık temada style-light.css yalnızca renk değişkenlerini ezer."""
+    css = _CSS.read_text(encoding="utf-8")
+    if tema_adi() == "acik":
+        css += _CSS_LIGHT.read_text(encoding="utf-8")
+    st.html(f"<style>{css}</style>")
+
+
+# Uygulamanın sayfa yolları (app.py'deki st.Page dosya adları; ana sayfa "")
+_SAYFALAR = ["", "canli", "veri_on_isleme", "kumeleme", "artci", "kurallar", "bulgular"]
+
+# Streamlit kendi bileşenlerinin temasını (kaydırıcı, tablo...) tarayıcıda "stActiveTheme-<yol>-v2" anahtarında
+# tutar ve bunu koddan değiştirmenin resmi bir yolu yok. Bu betik seçimi oraya ve bir çereze yazar (çerezi
+# Python her çalışmada okuyabildiği için grafikler daha ilk çizimde doğru renkte olur). Ekrandaki tema seçimle
+# uyuşmuyorsa sayfayı bir kez yeniler. Anahtar biçimi requirements.txt'te sabitlenen Streamlit 1.68'e göre.
+_TEMA_JS = """<script>(() => {
+  const ad = %(ad)s, want = %(want)s, pages = %(pages)s;
+  document.cookie = "%(cookie)s=" + ad + "; path=/; max-age=31536000; SameSite=Lax";
+  let base = location.pathname;
+  for (const p of pages) if (p && base.endsWith("/" + p)) { base = base.slice(0, -p.length); break; }
+  if (!base.endsWith("/")) base += "/";
+  for (const p of pages) localStorage.setItem(`stActiveTheme-${base + p}-v2`, JSON.stringify(want));
+  localStorage.setItem(`stActiveTheme-${location.pathname}-v2`, JSON.stringify(want));
+  const app = document.querySelector(".stApp") || document.body;
+  const rgb = (getComputedStyle(app).backgroundColor.match(/\\d+/g) || [0, 0, 0]).map(Number);
+  const isDark = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] < 128;
+  if (isDark !== (want === "Dark")) {
+    const last = Number(sessionStorage.getItem("dz_tema_yenile")) || 0;   // yenileme döngüsüne karşı kilit
+    if (Date.now() - last > 10000) { sessionStorage.setItem("dz_tema_yenile", String(Date.now())); location.reload(); }
+  }
+})();</script>"""
+
+
+def _tema_degisti():
+    st.session_state["dz_tema"] = st.session_state["dz_tema_secim"]
+
+
+def tema_secici():
+    """Kenar çubuğundaki Koyu / Açık düğmesi + tarayıcıyla eşitleme."""
+    ad = tema_adi()
+    st.session_state.setdefault("dz_tema_secim", ad)
+    st.segmented_control("Görünüm", ["koyu", "acik"], key="dz_tema_secim", required=True,
+                         format_func=lambda k: ":material/dark_mode: Koyu" if k == "koyu"
+                         else ":material/light_mode: Açık", on_change=_tema_degisti, width="stretch")
+    st.html(_TEMA_JS % dict(ad=json.dumps(ad), want=json.dumps("Light" if ad == "acik" else "Dark"),
+                            pages=json.dumps(_SAYFALAR), cookie=TEMA_COOKIE), unsafe_allow_javascript=True)
 
 
 def page_header(title: str, eyebrow: str, meta: dict | None = None):

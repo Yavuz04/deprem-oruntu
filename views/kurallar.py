@@ -4,9 +4,10 @@ import streamlit as st
 
 from src.preprocess import DEPTH_LABELS, MAG_LABELS
 from src.rules import ATTRIBUTES, independence_check, mine_rules
-from src.ui import SEQ, SURFACE, chart, ders_notu, load_all, page_header, sayi, style, tablo, tam, yuzde
+from src.ui import T, chart, ders_notu, load_all, page_header, sayi, style, tablo, tam, yuzde
 
 df, ms, meta, _ = load_all()
+t = T()   # oturumun teması (koyu / açık)
 
 page_header("Birliktelik Kuralları", "Analiz 3 · FP-Growth", meta)
 st.markdown(
@@ -121,10 +122,10 @@ st.download_button("Kuralları CSV olarak indir",
                    show.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
                    file_name="birliktelik_kurallari.csv", mime="text/csv", icon=":material/download:",
                    on_click="ignore")
-fig = px.scatter(rules, x="destek", y="güven", color="lift", color_continuous_scale=SEQ[3:],
+fig = px.scatter(rules, x="destek", y="güven", color="lift", color_continuous_scale=t.seq[3:],
                  hover_data={"eğer": True, "ise": True, "lift": ":.2f", "destek": ":.3f", "güven": ":.2f"},
                  labels={"destek": "Destek", "güven": "Güven", "lift": "Lift", "eğer": "Eğer", "ise": "İse"})
-fig.update_traces(marker=dict(size=10, line=dict(color=SURFACE, width=2)))   # üst üste binenlerde zemin halkası
+fig.update_traces(marker=dict(size=10, line=dict(color=t.surface, width=2)))   # üst üste binenlerde zemin halkası
 fig.update_layout(title="Kurallar: destek – güven (renk: lift)")
 chart(style(fig, 400, legend=False))
 
@@ -166,8 +167,8 @@ if a in ORDERS:
 if b in ORDERS:
     tab = tab[[x for x in ORDERS[b] if x in tab.columns]]
 pct = (tab.div(tab.sum(axis=1), axis=0) * 100).round(1)
-# Skala magenta'da biter (en açık pembe adımlar beyaz yazıyla okunmaz)
-fig = px.imshow(pct, text_auto=".1f", color_continuous_scale=SEQ[:6], aspect="auto",
+# Skalanın uç adımları kullanılmıyor: hücre yazıları en koyu ve en açık tonlarda okunmaz hâle gelirdi
+fig = px.imshow(pct, text_auto=".1f", color_continuous_scale=t.seq[:6], aspect="auto",
                 labels={"x": ATTRIBUTES[b], "y": ATTRIBUTES[a], "color": "Satır %"})
 fig.update_layout(title=f"Her {ATTRIBUTES[a].lower()} için {ATTRIBUTES[b].lower()} dağılımı (satır yüzdesi)")
 chart(style(fig, 360, legend=False))
