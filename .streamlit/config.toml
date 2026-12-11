@@ -1,4 +1,4 @@
-# Tasarım sistemi: "cam panel" arayüz, magenta vurgu (src/style.css ile birlikte çalışır).
+# Tasarım sistemi: "cam panel" arayüz, turkuaz vurgu (src/style.css ile birlikte çalışır).
 # İki tema var: koyu (varsayılan) ve açık. Kenar çubuğundaki "Görünüm" düğmesi aralarında geçiş yapar.
 # Renk değerleri src/ui.py içindeki TEMALAR sözlüğüyle aynı tutulmalı.
 [theme]
@@ -12,16 +12,16 @@ showWidgetBorder = true
 showSidebarBorder = false
 linkUnderline = false
 # Doğrulanmış palet: koyu (#15171d) ve açık (#ffffff) zeminde komşu renkler renk körlüğü testini geçiyor
-chartCategoricalColors = ["#e5489c", "#e76624", "#00a888", "#d28e05", "#338ced", "#0aac23", "#9887ef", "#eb6263"]
+chartCategoricalColors = ["#0e9fae", "#e76624", "#9887ef", "#d28e05", "#e5489c", "#0aac23", "#2f6fd6", "#eb6263"]
 
 [theme.dark]
-primaryColor = "#e5489c"
+primaryColor = "#22b8c6"
 backgroundColor = "#0b0d12"
 secondaryBackgroundColor = "#171a21"
 textColor = "#eceef3"
 borderColor = "#262a33"
-linkColor = "#f07dbb"
-codeTextColor = "#f07dbb"
+linkColor = "#2cc5d3"
+codeTextColor = "#2cc5d3"
 codeBackgroundColor = "#1a1d24"
 dataframeHeaderBackgroundColor = "#14171d"
 dataframeBorderColor = "#232730"
@@ -31,15 +31,15 @@ backgroundColor = "#0e1015"
 secondaryBackgroundColor = "#181b22"
 
 [theme.light]
-# Açık zeminde magenta biraz koyulaştırıldı: beyaz üstünde yazı olarak da okunsun (≈ 5:1)
-primaryColor = "#c42f82"
+# Açık zeminde bağlantı ve kod yazısı vurgudan koyu bir turkuaz: beyaz üstünde yazı olarak da okunsun (≈ 4,7:1)
+primaryColor = "#0e9fae"
 backgroundColor = "#f4f5f8"
 secondaryBackgroundColor = "#ffffff"
 textColor = "#191b22"
 borderColor = "#dde0e6"
-linkColor = "#c42f82"
-codeTextColor = "#b02a76"
-codeBackgroundColor = "#f1e9ef"
+linkColor = "#0b7f8c"
+codeTextColor = "#0b7f8c"
+codeBackgroundColor = "#e6f3f4"
 dataframeHeaderBackgroundColor = "#f1f2f5"
 dataframeBorderColor = "#e3e5ea"
 

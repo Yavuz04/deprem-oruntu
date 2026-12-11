@@ -1,4 +1,4 @@
-/* Deprem Örüntü tasarım sistemi: cam paneller + magenta vurgu.
+/* Deprem Örüntü tasarım sistemi: cam paneller + turkuaz vurgu.
    Bu dosya koyu temanın değerlerini taşır; açık tema yalnızca style-light.css'teki değişkenleri ezer.
    Tema renkleri .streamlit/config.toml'da, grafik renkleri src/ui.py'de; üçü aynı değerleri kullanır.
    Hareket ilkeleri: yalnızca transform/opacity canlandırılır, özel ease-out eğrisi, UI geçişleri < 300 ms,
@@ -7,7 +7,7 @@
 :root {
   --dz-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --dz-bg: #0b0d12;
-  --dz-glow-1: rgba(229, 72, 156, 0.10);
+  --dz-glow-1: rgba(14, 159, 174, 0.10);
   --dz-glow-2: rgba(51, 140, 237, 0.07);
   --dz-glass: rgba(255, 255, 255, 0.035);
   --dz-glass-strong: rgba(255, 255, 255, 0.06);
@@ -17,9 +17,9 @@
   --dz-panel-shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.5);
   --dz-sidebar: rgba(14, 16, 21, 0.92);
   --dz-overlay: rgba(14, 16, 21, 0.72);     /* harita üstü şerit, harita açıklaması */
-  --dz-accent: #e5489c;
-  --dz-accent-text: #e5489c;                /* vurgu rengindeki yazılar */
-  --dz-accent-soft: rgba(229, 72, 156, 0.14);
+  --dz-accent: #22b8c6;
+  --dz-accent-text: #2cc5d3;                /* vurgu rengindeki yazılar */
+  --dz-accent-soft: rgba(14, 159, 174, 0.14);
   --dz-ink: #eceef3;
   --dz-ink-2: #a3a9b6;
   --dz-ink-3: #6c7280;
@@ -124,7 +124,7 @@
 .dz-panel-sub { color: var(--dz-ink-2); font-size: 0.82rem; margin: 0; }
 .dz-dot {
   width: 22px; height: 22px; border-radius: 50%; flex: none;
-  background: radial-gradient(circle, var(--dz-accent) 0 4px, rgba(229, 72, 156, 0.28) 5px 7px, rgba(229, 72, 156, 0.12) 8px 11px);
+  background: radial-gradient(circle, var(--dz-accent) 0 4px, rgba(14, 159, 174, 0.28) 5px 7px, rgba(14, 159, 174, 0.12) 8px 11px);
 }
 
 /* ------------------------------------------------------------------ Harita üstü bilgi şeridi */

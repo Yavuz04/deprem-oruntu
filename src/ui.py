@@ -19,11 +19,12 @@ from .pipeline import run_pipeline
 # Kategorik palet hem koyu (#15171d) hem açık (#ffffff) zeminde doğrulandı: komşu renkler renk körlüğü
 # (CVD ΔE ≥ 11) ve normal görüş (ΔE ≥ 17) testlerini geçiyor. Sıra sabit, döngüye girmez; 9. küme "Diğer" olur.
 # Renk varlığa bağlı kalsın diye iki temada da aynı palet kullanılıyor.
-PALETTE = ["#e5489c", "#e76624", "#00a888", "#d28e05", "#338ced", "#0aac23", "#9887ef", "#eb6263"]
-# Olay türleri haritada (tüm çiftler yan yana gelebilir) de ayırt edilsin diye ayrı doğrulanmış üçlü
-EVENT_COLORS = {"Ana şok": "#e5489c", "Artçı": "#338ced", "Öncü": "#d28e05"}
+PALETTE = ["#0e9fae", "#e76624", "#9887ef", "#d28e05", "#e5489c", "#0aac23", "#2f6fd6", "#eb6263"]
+# Olay türleri haritada (tüm çiftler yan yana gelebilir) de ayırt edilsin diye ayrı doğrulanmış üçlü.
+# Artçı mor: turkuaz ile mavi yan yana ayırt edilemiyordu.
+EVENT_COLORS = {"Ana şok": "#0e9fae", "Artçı": "#9887ef", "Öncü": "#d28e05"}
 EVENT_ORDER = ["Ana şok", "Artçı", "Öncü"]
-ACCENT = "#e5489c"
+ACCENT = "#0e9fae"
 MAP_CENTER = {"lat": 39.0, "lon": 35.25}
 _CSS = Path(__file__).with_name("style.css")
 _CSS_LIGHT = Path(__file__).with_name("style-light.css")
@@ -39,7 +40,7 @@ TEMALAR = {
         map_style="carto-darkmatter-nolabels", city="#b4bac6", region="#5f6675",
         legend_bg="rgba(14,16,21,0.78)", line="rgba(255,255,255,0.08)",
         hover_bg="#1b1e26", hover_border="rgba(255,255,255,0.14)",
-        seq=["#2a1424", "#4a1a3c", "#71205a", "#9c2a7a", "#c83a91", "#e5489c", "#ef7cb8", "#f6b0d5"],
+        seq=["#0b2226", "#0d3a40", "#0f545c", "#117079", "#128c97", "#22a9b5", "#5cc5ce", "#9fdde2"],
         ring="236,238,243", halo="#0b0d12", logo="assets/logo.svg",
     ),
     "acik": dict(
@@ -49,8 +50,8 @@ TEMALAR = {
         map_style="carto-positron-nolabels", city="#3f4550", region="#8b95a3",
         legend_bg="rgba(255,255,255,0.88)", line="rgba(15,17,22,0.08)",
         hover_bg="#ffffff", hover_border="rgba(15,17,22,0.12)",
-        seq=["#fbe6f1", "#f7c7e0", "#f09fca", "#e66fae", "#d9469a", "#c42f82", "#9c2a7a", "#71205a"],
-        ring="196,47,130", halo="#ffffff", logo="assets/logo-light.svg",
+        seq=["#e3f6f8", "#bfe9ed", "#8fd8df", "#5dc3cd", "#2fa9b5", "#0e8f9c", "#0b6f79", "#0a515a"],
+        ring="11,127,140", halo="#ffffff", logo="assets/logo-light.svg",
     ),
 }
 def tema_adi() -> str:

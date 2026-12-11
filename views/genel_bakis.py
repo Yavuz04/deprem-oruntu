@@ -47,7 +47,7 @@ with left:
         # Küçükler büyüklerin üstüne çizilir, büyük bir nokta küçükleri örtmesin
         m = m.sort_values("magnitude", ascending=False)
         # Çizim sırası: ana şoklar altta (her yere yayılırlar), artçılar onların çevresinde kümelendiği için
-        # üstte, en seyrek tür olan öncüler en üstte. Ters sıra pembeyi baskın yapıp diğer türleri örtüyordu.
+        # üstte, en seyrek tür olan öncüler en üstte. Ters sıra ana şok rengini baskın yapıp diğer türleri örtüyordu.
         # Her noktanın altında zemin renginde biraz daha büyük bir halka var: üst üste binen noktalar arasında
         # ince bir boşluk kalır, renkler birbirine karışıp tek bir lekeye dönüşmez.
         fig = go.Figure()
