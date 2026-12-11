@@ -142,10 +142,6 @@ def turkce_tablo(d: pd.DataFrame) -> pd.DataFrame:
     return d
 
 
-st.caption("En yeni 200 deprem (tamamı aşağıdaki düğmeyle indirilebilir):")
-st.dataframe(tablo(turkce_tablo(df.tail(200).iloc[::-1]), {"Enlem": 4, "Boylam": 4, "Derinlik (km)": 1,
-                                                          "Büyüklük": 1}),
-             hide_index=True, width="stretch", height=300)
 # CSV yalnızca düğmeye basılınca üretilir (önceden her sayfa açılışında ~50 bin satır CSV'ye çevriliyordu).
 # Türkçe Excel'in doğru açması için ; ayraç, ondalık virgül ve UTF-8 BOM kullanılır.
 st.download_button("Temizlenmiş veriyi CSV olarak indir",

@@ -83,7 +83,7 @@ st.markdown("""
 |---|---|---|---|
 | Veri ön işleme | Temizleme, tekrar ayıklama, Mc ile indirgeme, ayrıklaştırma | – | Analize uygun, tutarlı katalog |
 | Kümeleme | **DBSCAN** (yoğunluk tabanlı), **K-Means** (bölümleme tabanlı) | Denetimsiz | Deprem bölgeleri (fay zonları) |
-| Küme değerlendirme | Silhouette, Davies-Bouldin, k-mesafe ve dirsek grafikleri | – | Parametre seçimi ve yöntem karşılaştırması |
+| Küme değerlendirme | Silhouette, Davies-Bouldin ve k-mesafe grafiği | – | Parametre seçimi ve yöntem karşılaştırması |
 | Ön işleme (alan bilgisi) | Gardner-Knopoff ile artçı ayrıştırma | Kural tabanlı | Bağımsız ana şok kataloğu |
 | Birliktelik kuralları | **FP-Growth**; destek, güven, lift | Denetimsiz | Özellikler arası "eğer → ise" ilişkileri |
 | İstatistiksel doğrulama | Ki-kare bağımsızlık testi, Cramér V | – | Hangi kuralların tesadüf olmadığı |

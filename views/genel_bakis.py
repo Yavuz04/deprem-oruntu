@@ -1,20 +1,19 @@
 import numpy as np
-import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
 from src.config import LAT_MAX, LAT_MIN, LON_MAX, LON_MIN
 from src.geo import nearest_place
-from src.ui import (EVENT_COLORS, EVENT_ORDER, T, chart, icon_rows, kpi_cards, load_all, map_layout, page_header,
-                    panel_title, sayi, segment_bar, stat_strip, style, tam, yuzde)
+from src.ui import (EVENT_COLORS, EVENT_ORDER, T, chart, kpi_cards, load_all, map_layout, page_header, panel_title,
+                    sayi, segment_bar, source_note, stat_strip, style, tam, yuzde)
 
 df, ms, meta, _ = load_all()
 t = T()   # oturumun teması (koyu / açık)
 MAP_MIN_M = 4.0        # haritada gösterilen en küçük büyüklük (tüm katalog binlerce üst üste nokta olurdu)
 EDGE_FADE_DEG = 2.0    # katalog sınırına bu kadar dereceden yakın noktalar kenara doğru saydamlaşır
 
-page_header("Türkiye Deprem Verisinden Örüntü Madenciliği", "Genel bakış", meta)
+page_header("Türkiye Deprem Verisinden Örüntü Madenciliği", "Genel bakış")
 st.markdown(
     "Türkiye ve yakın çevresinde 1990'dan bu yana kaydedilen depremlerde **üç tür örüntü** aranıyor: "
     "depremlerin **mekânda** nasıl kümelendiği (DBSCAN, K-Means), büyük depremlerin **zamanda** nasıl artçı "
@@ -109,31 +108,6 @@ with right:
                    ("earthquake", "Ana şok (bağımsız deprem)", tam(n_main))])
         segment_bar("Olay türlerine göre", [(k, counts.get(k, 0), EVENT_COLORS[k]) for k in EVENT_ORDER],
                     f"{yuzde((n_after + n_fore) / max(meta['n_temiz'], 1))} artçı veya öncü")
-        icon_rows("Temel ölçüler", [
-            ("tune", f"Mc = {sayi(meta['mc'], 1)}",
-             "Tamamlanmışlık büyüklüğü; analiz bu eşiğin üstünde. Kaynak katalog zaten M ≥ 3 ile süzülü geliyor."),
-            ("show_chart", f"b = {sayi(meta['b_degeri'], 2)}",
-             "Gutenberg-Richter eğimi (log N = a − b·M). Tektonik bölgelerde ~1 beklenir."),
-            ("schedule", pd.Timestamp(meta["son_olay"][:10]).strftime("%d.%m.%Y"), "Katalogdaki son deprem"),
-            ("info", "Tahmin yapmaz",
-             "Amaç geçmiş katalogdaki örüntüleri keşfetmek ve sismolojideki bilinen yasalarla karşılaştırmak."),
-        ])
 
-# ---- Proje akışı
-st.html('<div class="dz-panel-title" style="margin-top:8px"><span class="dz-dot"></span><div><h3>Proje akışı</h3>'
-        '<p class="dz-panel-sub">Bir adımın sayfasına gitmek için karttaki bağlantıya tıkla.</p></div></div>')
-steps = [
-    ("Ön işleme", "Eksik, aykırı ve tekrarlı kayıtların temizlenmesi; Mc ve b-değeri; öznitelik türetme.",
-     "views/veri_on_isleme.py", "Veri ve Ön İşleme", "cleaning_services"),
-    ("1 · Kümeleme", "Ana şokların DBSCAN ile deprem bölgelerine ayrılması, K-Means ile karşılaştırma.",
-     "views/kumeleme.py", "Deprem Bölgeleri", "scatter_plot"),
-    ("2 · Artçı analizi", "Gardner-Knopoff ile ana şok/artçı ayrımı; Omori, Båth ve üretkenlik yasaları.",
-     "views/artci.py", "Artçı Analizi", "timeline"),
-    ("3 · Birliktelik kuralları", "Ana şok özelliklerinden FP-Growth ile kural çıkarma, ki-kare ile doğrulama.",
-     "views/kurallar.py", "Birliktelik Kuralları", "account_tree"),
-]
-for i, (col, (title, desc, page, label, icon)) in enumerate(zip(st.columns(4), steps)):
-    with col.container(key=f"step_{i}", height="stretch"):
-        st.html(f'<span class="dz-step-no"><span class="dz-ico">{icon}</span></span>'
-                f'<p class="dz-step-title">{title}</p><p class="dz-step-desc">{desc}</p>')
-        st.page_link(page, label=label, icon=":material/arrow_forward:")
+# Veri kaynağı, dönem ve eşik: sayfanın sonunda küçük bir not
+source_note(meta)

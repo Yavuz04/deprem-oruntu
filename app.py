@@ -39,6 +39,7 @@ pages = {
     "Takip": [
         st.Page("views/genel_bakis.py", title="Genel Bakış", icon=":material/public:", default=True),
         st.Page("views/canli.py", title="Canlı Takip", icon=":material/sensors:"),
+        st.Page("views/ilim.py", title="İlim", icon=":material/location_on:"),
     ],
     "Analiz": [
         st.Page("views/veri_on_isleme.py", title="Veri ve Ön İşleme", icon=":material/cleaning_services:"),

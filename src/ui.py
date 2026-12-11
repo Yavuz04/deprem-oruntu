@@ -294,16 +294,13 @@ def style(fig: go.Figure, height: int = 380, legend: bool = True) -> go.Figure:
 def _place_labels(zoom: float) -> list[go.Scattermap]:
     """Türkçe yer adları. Ülke ölçeğinde büyük şehirler, yakınlaştırılmış haritada tüm il merkezleri.
     (Harita yazılarında boyut/renk nokta başına verilemediği için şehirler ve bölgeler ayrı katman.)"""
-    if zoom < 5.5:
-        names = MAJOR_CITIES
-    else:   # config.CITIES'in ilk bölümü il merkezleri, "Ege Denizi (Midilli)" gibi bölge adları hariç
-        names = [n for n in C.CITIES if "(" not in n and n not in REGION_LABELS and n not in
-                 ("Girit", "Kuzey Ege", "Doğu Akdeniz")]
+    # Yakınlaştırılmış haritada 81 il merkezinin tamamı
+    cities = [(n, C.CITIES[n]) for n in MAJOR_CITIES] if zoom < 5.5 else list(C.IL_MERKEZLERI.items())
     layer = lambda pts, size, color: go.Scattermap(
         lat=[p[1][0] for p in pts], lon=[p[1][1] for p in pts], text=[p[0] for p in pts], mode="text",
         textfont=dict(size=size, color=color), hoverinfo="skip", showlegend=False, name="Yer adları")
     t = T()
-    return [layer([(n, C.CITIES[n]) for n in names], 11, t.city),
+    return [layer(cities, 11, t.city),
             layer(list(REGION_LABELS.items()), 12, t.region)]
 
 
@@ -336,15 +333,21 @@ def cluster_colors(names_by_size: list[str], noise_name: str, top_n: int = 8, co
     return colors
 
 
-def _chips(meta: dict) -> str:
+def _kaynak_ogeleri(meta: dict) -> list[tuple[str, str]]:
     d = lambda s: pd.Timestamp(s[:10]).strftime("%d.%m.%Y")
-    items = [("Veri", meta["kaynak"]), ("Dönem", f"{d(meta['ilk_olay'])} – {d(meta['son_olay'])}"),
-             ("Eşik", f"M ≥ {sayi(meta['mc'], 1)}"), ("Kayıt", f"{tam(meta['n_temiz'])} deprem")]
-    return "".join(f'<span class="dz-chip">{k} <b>{html.escape(str(v))}</b></span>' for k, v in items)
+    return [("Veri", meta["kaynak"]), ("Dönem", f"{d(meta['ilk_olay'])} – {d(meta['son_olay'])}"),
+            ("Eşik", f"M ≥ {sayi(meta['mc'], 1)}"), ("Kayıt", f"{tam(meta['n_temiz'])} deprem")]
+
+
+def _chips(meta: dict) -> str:
+    return "".join(f'<span class="dz-chip">{k} <b>{html.escape(str(v))}</b></span>'
+                   for k, v in _kaynak_ogeleri(meta))
 
 
 def source_note(meta: dict):
-    st.html(f'<div class="dz-chips">{_chips(meta)}</div>')
+    """Veri kaynağını sayfa sonunda küçük bir not olarak gösterir (başlıktaki çiplerin sade hâli)."""
+    st.html('<p class="dz-note">' + " · ".join(f"{k}: {html.escape(str(v))}" for k, v in _kaynak_ogeleri(meta))
+            + "</p>")
 
 
 # ---------------------------------------------------------------- Arayüz bileşenleri
@@ -358,7 +361,7 @@ def inject_css():
 
 
 # Uygulamanın sayfa yolları (app.py'deki st.Page dosya adları; ana sayfa "")
-_SAYFALAR = ["", "canli", "veri_on_isleme", "kumeleme", "artci", "kurallar", "bulgular"]
+_SAYFALAR = ["", "canli", "ilim", "veri_on_isleme", "kumeleme", "artci", "kurallar", "bulgular"]
 
 # Streamlit kendi bileşenlerinin temasını (kaydırıcı, tablo...) tarayıcıda "stActiveTheme-<yol>-v2" anahtarında
 # tutar ve bunu koddan değiştirmenin resmi bir yolu yok. Geçiş şöyle: seçim bu anahtara (her sayfa yolu için)
@@ -429,11 +432,12 @@ def stat_strip(items: list[tuple[str, str]]):
     st.html(f'<div class="dz-strip">{cells}</div>')
 
 
-def kpi_cards(items: list[tuple[str, str, str]]):
-    """İkonlu büyük sayı kartları. items: (material ikon adı, etiket, değer)."""
+def kpi_cards(items: list[tuple[str, str, str]], yatay: bool = False):
+    """İkonlu büyük sayı kartları. items: (material ikon adı, etiket, değer).
+    yatay=True: kartlar alt alta değil yan yana (dar ekranda alta kayar)."""
     cards = "".join(f'<div class="dz-kpi"><span class="dz-ico">{i}</span><div><span>{html.escape(k)}</span>'
                     f'<strong class="dz-num">{html.escape(v)}</strong></div></div>' for i, k, v in items)
-    st.html(f'<div class="dz-kpis">{cards}</div>')
+    st.html(f'<div class="dz-kpis{" yatay" if yatay else ""}">{cards}</div>')
 
 
 def segment_bar(label: str, parts: list[tuple[str, int, str]], total_text: str):
@@ -453,13 +457,6 @@ def segment_bar(label: str, parts: list[tuple[str, int, str]], total_text: str):
     st.html(f'<p class="dz-label">{html.escape(label)}</p><p class="dz-big dz-num">{html.escape(total_text)}</p>'
             f'<div class="dz-seg" role="img" aria-label="{html.escape(label)}">{segs}</div>'
             f'<ul class="dz-legend">{legend}</ul>')
-
-
-def icon_rows(label: str, rows: list[tuple[str, str, str]]):
-    """İkon + değer + açıklama satırları. rows: (material ikon adı, değer, açıklama)."""
-    body = "".join(f'<div class="dz-row"><span class="dz-ico">{i}</span><div><strong>{html.escape(v)}</strong>'
-                   f'<span>{html.escape(t)}</span></div></div>' for i, v, t in rows)
-    st.html(f'<p class="dz-label">{html.escape(label)}</p><div class="dz-rows">{body}</div>')
 
 
 def ders_notu(baslik: str, govde: str | None = None, expanded: bool = False):

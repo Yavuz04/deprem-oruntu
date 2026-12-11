@@ -38,7 +38,11 @@ Tarayıcıda `http://localhost:8501` açılır.
 3. **Canlı Takip sayfası:** Dakikada bir AFAD'dan son depremleri çeker. Her depremin hangi deprem bölgesine
    düştüğünü, yakın zamandaki daha büyük bir depremin artçısı olup olmadığını ve büyükse geçmiş örüntülere göre
    kaç artçı beklenebileceğini gösterir.
-4. **AFAD'a ulaşılamazsa** site çökmez: projeyle gelen yedek katalogla açılır, kenar çubuğunda "Yedek veri" yazar
+4. **İlim sayfası:** Seçilen ilin merkezine 25/50/100 km'den yakın depremleri özetler: son 24 saat ve 7 gün
+   AFAD'dan canlı, son 30 gün ve 1 yıl katalogdan; harita, 1990'dan beri M4+/M5+/M6+ sayıları, en büyük 5 deprem,
+   düştüğü DBSCAN bölgeleri ve yıllara göre sayılar. Seçilen il bağlantıda durur (ör. `?il=Bolu`). Geçmiş verinin
+   özetidir, tahmin veya risk değeri değildir.
+5. **AFAD'a ulaşılamazsa** site çökmez: projeyle gelen yedek katalogla açılır, kenar çubuğunda "Yedek veri" yazar
    ve birkaç dakika sonra AFAD'ı tekrar dener.
 
 Bağlantıyı siteyi açmadan test etmek için:
@@ -87,13 +91,15 @@ app.py                   Streamlit giriş noktası (sayfa menüsü)
 views/                   Sitenin sayfaları
   genel_bakis.py           özet, harita, yıllık dağılım
   canli.py                 dakikada bir yenilenen son depremler ve yorumları
+  ilim.py                  seçilen il çevresindeki depremlerin özeti (?il=... bağlantısıyla)
   veri_on_isleme.py        temizleme adımları, Mc, b-değeri, derinlik kalitesi
   kumeleme.py              DBSCAN / K-Means, silhouette, k-mesafe grafiği
   artci.py                 deprem inceleme, Omori, Båth, üretkenlik
   kurallar.py              FP-Growth kuralları, ki-kare testi
   bulgular.py              veriden canlı hesaplanan bulgular ve sonuç
 src/
-  config.py                sabitler, dosya yolları, bölge sınırları
+  config.py                sabitler, dosya yolları, bölge sınırları, 81 il merkezi
+  ilim.py                  İlim sayfasının hesapları (yarıçap içi süzme, çember, yıllık sayılar)
   preprocess.py            temizleme, Mc (maksimum eğrilik), b-değeri (Aki-Utsu), öznitelikler
   decluster.py             Gardner-Knopoff, Omori (en çok olabilirlik), Båth, üretkenlik
   clustering.py            DBSCAN, K-Means, kalite ölçütleri, k-mesafe

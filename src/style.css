@@ -171,6 +171,9 @@
 
 /* ------------------------------------------------------------------ Özet kartları (sağ panel) */
 .dz-kpis { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 6px 0 4px; }
+.dz-kpis.yatay { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+/* Sayfa sonundaki küçük kaynak notu */
+.dz-note { color: var(--dz-ink-3); font-size: 0.76rem; line-height: 1.5; margin: 18px 0 0; }
 .dz-kpi {
   display: flex; align-items: center; gap: 12px;
   padding: 12px 14px; border-radius: 14px;
@@ -202,33 +205,6 @@
 .dz-legend li:last-child { border-bottom: 0; }
 .dz-legend i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
 .dz-legend b { margin-left: auto; color: var(--dz-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-
-/* İkonlu satırlar ("Temel ölçüler") */
-.dz-rows { margin: 4px 0 0; }
-.dz-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--dz-line-soft); }
-.dz-row:last-child { border-bottom: 0; }
-.dz-row strong { display: block; color: var(--dz-ink); font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.dz-row > div > span { display: block; color: var(--dz-ink-3); font-size: 0.74rem; line-height: 1.35; }
-
-/* ------------------------------------------------------------------ Proje akışı kartları */
-[class*="st-key-step_"] {
-  background: var(--dz-glass);
-  border: 1px solid var(--dz-glass-border);
-  border-radius: 18px;
-  padding: 16px 16px 10px;
-  transition: border-color 150ms ease, background-color 150ms ease;
-}
-@media (hover: hover) and (pointer: fine) {
-  [class*="st-key-step_"]:hover { border-color: rgba(229, 72, 156, 0.35); background: var(--dz-glass-strong); }
-}
-.dz-step-no {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 28px; height: 28px; border-radius: 9px; margin-bottom: 8px;
-  background: var(--dz-accent-soft); color: var(--dz-accent-text); font-weight: 700; font-size: 0.85rem;
-}
-.dz-step-no .dz-ico { color: var(--dz-accent-text); font-size: 18px; }
-.dz-step-title { color: var(--dz-ink); font-weight: 600; margin: 0 0 4px; }
-.dz-step-desc { color: var(--dz-ink-2); font-size: 0.84rem; line-height: 1.45; margin: 0; }
 
 /* ------------------------------------------------------------------ Veri durumu rozeti */
 .dz-status {

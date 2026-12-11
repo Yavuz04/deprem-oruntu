@@ -1,17 +1,12 @@
 import numpy as np
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
 import streamlit as st
-from plotly.subplots import make_subplots
-from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
 from sklearn.neighbors import BallTree
 
 from src.clustering import (NOISE, cluster_summary, k_distance, name_clusters, quality_scores,
                             run_dbscan, run_kmeans)
 from src.config import EARTH_RADIUS_KM
-from src.geo import to_xy_km
 from src.ui import (PALETTE, T, chart, cluster_colors, ders_notu, load_all, map_layout, page_header, sayi, style,
                     tablo, tam, yuzde)
 
@@ -64,8 +59,7 @@ if n_db < 2:
 with st.container(key="glass_controls_km"):
     c1, c2, c3 = st.columns([3, 2, 3])
     same_k = c1.toggle("K-Means için k = DBSCAN küme sayısı", value=True,
-                       help="Açıkken iki yöntem aynı sayıda kümeyle karşılaştırılır. Kapatırsan k'yı kendin seçersin; "
-                            "uygun k için K-Means sekmesindeki dirsek grafiğine bak.")
+                       help="Açıkken iki yöntem aynı sayıda kümeyle karşılaştırılır. Kapatırsan k'yı kendin seçersin.")
     k = n_db if same_k else c2.slider("K-Means k", 2, 80, min(n_db, 80))
     color_all = c3.toggle("DBSCAN'de tüm kümeleri renklendir", value=False,
                           help="Kapalıyken en büyük 8 küme ayrı renkte, diğerleri gri gösterilir. "
@@ -177,68 +171,16 @@ def tab_dbscan():
 
 
 # ------------------------------------------------------------------ K-Means
-@st.cache_data(show_spinner=False)
-def kmeans_adimlari(data, k, seed, n=1500, iters=15):
-    """Lloyd algoritmasını adım adım çalıştırır (gösterim için küçük bir örneklem üzerinde)."""
-    sub = data.sample(min(n, len(data)), random_state=seed)
-    lat0 = 39.0
-    xy = to_xy_km(sub["latitude"].to_numpy(), sub["longitude"].to_numpy(), lat0)
-    rng = np.random.default_rng(seed)
-    centers = xy[rng.choice(len(xy), k, replace=False)]   # rastgele başlangıç (hareket görünsün diye)
-    hist = []
-    for _ in range(iters):
-        dist = ((xy[:, None, :] - centers[None, :, :]) ** 2).sum(-1)
-        lab = dist.argmin(1)
-        hist.append((centers.copy(), lab, float(dist.min(1).sum())))
-        new = np.array([xy[lab == j].mean(0) if (lab == j).any() else centers[j] for j in range(k)])
-        if np.allclose(new, centers):
-            break
-        centers = new
-    to_ll = lambda c: (np.degrees(c[:, 1] / EARTH_RADIUS_KM),
-                       np.degrees(c[:, 0] / (EARTH_RADIUS_KM * np.cos(np.radians(lat0)))))
-    return sub[["latitude", "longitude"]].reset_index(drop=True), [(to_ll(c), l, s) for c, l, s in hist]
-
-
-@st.cache_data(show_spinner="Farklı k değerleri deneniyor (birkaç saniye sürer, sonra önbellekten gelir)...")
-def dirsek(data):
-    xy = to_xy_km(data["latitude"].to_numpy(), data["longitude"].to_numpy())
-    idx = np.random.default_rng(0).choice(len(xy), min(3000, len(xy)), replace=False)
-    rows = []
-    for kk in range(2, 41, 2):
-        km = KMeans(n_clusters=kk, n_init=3, random_state=42).fit(xy)
-        rows.append({"k": kk, "sse": km.inertia_, "silhouette": silhouette_score(xy[idx], km.labels_[idx])})
-    return pd.DataFrame(rows)
-
-
 def tab_kmeans():
-    """K-Means sonuçları, yöntem notu, adım adım gösterim ve k seçimi."""
+    """K-Means sonuçları ve yöntem notu."""
     with ders_notu("K-Means nasıl çalışır?"):
         st.markdown(
-            "**K-Means**, veriyi önceden verilen **k** sayıda kümeye ayırır. Her küme bir **merkez** (ortalama, "
-            "*centroid*) ile temsil edilir ve her nokta kendisine en yakın merkezin kümesine girer. Amaç, noktaların "
-            "kendi merkezlerine olan uzaklıklarının karelerinin toplamını (**SSE**, *küme içi kareler toplamı*) "
-            "en küçük yapmaktır:"
-        )
-        st.latex(r"SSE = \sum_{j=1}^{k} \; \sum_{x_i \in C_j} \lVert x_i - \mu_j \rVert^2")
-        st.markdown(
-            "**Algoritma (Lloyd):**\n"
-            "1. **Başlatma:** k merkez seçilir. Rastgele seçim kötü sonuç verebildiği için **k-means++** kullanılır: "
-            "her yeni merkez, mevcut merkezlere uzak noktalardan daha yüksek olasılıkla seçilir.\n"
-            "2. **Atama adımı:** Her nokta en yakın merkezin kümesine atanır.\n"
-            "3. **Güncelleme adımı:** Her merkez, kümesindeki noktaların ortalamasına taşınır.\n"
-            "4. Merkezler artık değişmeyene (ya da SSE azalmayana) kadar 2. ve 3. adımlar tekrarlanır.\n\n"
-            "Her adımda SSE ya azalır ya aynı kalır, bu yüzden algoritma mutlaka durur. Ama bulduğu çözüm "
-            "**yerel en iyi** olabilir; bu yüzden farklı başlangıçlarla birkaç kez çalıştırılıp en düşük SSE'li "
-            "sonuç alınır (burada `n_init = 10`). Karmaşıklığı O(n · k · t)'dir (n nokta, k küme, t iterasyon).\n\n"
-            "**Varsayımları ve zayıf yanları:**\n"
-            "- k önceden bilinmeli (seçimi için aşağıdaki **dirsek yöntemi**),\n"
-            "- kümelerin yaklaşık **yuvarlak ve benzer büyüklükte** olduğunu varsayar; uzun fay hatlarını "
-            "parçalara böler,\n"
-            "- **gürültü kavramı yoktur**: denizdeki tek bir deprem bile en yakın kümeye zorla atanır,\n"
-            "- ortalama kullandığı için aykırı değerlere duyarlıdır.\n\n"
-            "**Bu projede:** K-Means Öklid uzaklığı kullandığı için enlem-boylam doğrudan verilmedi (1° boylam, "
-            "Türkiye'de ~85 km iken 1° enlem ~111 km). Konumlar önce **km cinsinden düzleme** çevrildi "
-            "(eşdikdörtgen izdüşüm), sonra kümelendi."
+            "**K-Means**, veriyi önceden verilen **k** sayıda kümeye ayırır: her nokta en yakın merkeze atanır, "
+            "merkezler kümelerinin ortalamasına taşınır ve bu iki adım merkezler sabitlenene kadar tekrarlanır "
+            "(başlangıç **k-means++**, en iyisi seçilen `n_init = 10` deneme). Amaç küme içi kareler toplamını "
+            "(**SSE**) en küçük yapmaktır; bu yüzden kümeleri **yuvarlak ve benzer büyüklükte** varsayar, uzun fay "
+            "hatlarını parçalara böler ve **gürültü kavramı yoktur**. Öklid uzaklığı kullandığı için konumlar önce "
+            "km cinsinden düzleme çevrildi (1° boylam Türkiye'de ~85 km, 1° enlem ~111 km)."
         )
 
     metrik_satiri(k, 0.0, q_km, k_etiket="Küme sayısı (k)",
@@ -249,78 +191,6 @@ def tab_kmeans():
     st.caption("K-Means'te gürültü olmadığı için tüm kümeler renklendirildi (8 renk tekrar eder; açıklamada en büyük "
                "8 küme var, diğerlerinin adı üzerine gelince görünür). K-Means alanı **Voronoi hücrelerine** böler: "
                "bir fay hattını birkaç parçaya bölebilir, denizdeki seyrek depremleri bile en yakın merkeze bağlar.")
-
-    # ---- Adım adım K-Means
-    st.subheader("Adım adım K-Means")
-    st.caption("Algoritmanın nasıl ilerlediğini görmek için 1.500 depremlik rastgele bir örneklem üzerinde, "
-               "rastgele başlangıçla çalıştırıldı. Kaydırıcıyla iterasyonlar arasında gezin.")
-    c1, c2 = st.columns([1, 1])
-    k_demo = c1.slider("Gösterim için k", 3, 10, 6, key="k_demo")
-    seed = c2.number_input("Başlangıç (tohum)", 0, 99, 3, key="seed_demo",
-                           help="Farklı tohum = farklı rastgele başlangıç merkezleri. Bazı başlangıçların kötü "
-                                "(yerel en iyi) sonuca gittiğini görebilirsin.")
-    pts, hist = kmeans_adimlari(data, k_demo, int(seed))
-    step = st.slider("İterasyon", 1, len(hist), 1, key="iter_demo",
-                     help=f"Algoritma {len(hist)} iterasyonda yakınsadı.") if len(hist) > 1 else 1
-    (clat, clon), lab, sse = hist[step - 1]
-    fig = go.Figure()
-    for j in range(k_demo):
-        m = lab == j
-        fig.add_scattermap(lat=pts["latitude"][m], lon=pts["longitude"][m], mode="markers",
-                           marker=dict(size=5, color=PALETTE[j % len(PALETTE)], opacity=0.6),
-                           name=f"Küme {j + 1}", hoverinfo="skip")
-    # merkezlerin şimdiye kadarki yolu
-    for j in range(k_demo):
-        path = np.array([(h[0][0][j], h[0][1][j]) for h in hist[:step]])
-        fig.add_scattermap(lat=path[:, 0], lon=path[:, 1], mode="lines", line=dict(color=t.ink, width=2),
-                           showlegend=False, hoverinfo="skip")
-    fig.add_scattermap(lat=clat, lon=clon, mode="markers", name="Merkezler",
-                       marker=dict(size=16, color=t.ink, symbol="circle"),
-                       hovertemplate="Merkez<extra></extra>")
-    c1, c2 = st.columns([3, 1])
-    with c1:
-        chart(map_layout(fig, 460, zoom=4.3).update_layout(showlegend=False), key="kmeans_adim")
-    with c2:
-        st.metric("İterasyon", f"{step} / {len(hist)}")
-        prev = hist[step - 2][2] if step > 1 else None
-        change = (sse - prev) / prev * 100 if prev else None
-        st.metric("SSE (milyon km²)", sayi(sse / 1e6, 1),
-                  # delta işaretle başlamalı ki Streamlit oku doğru yöne çevirsin
-                  delta=(f"{'-' if change < 0 else '+'}%{sayi(abs(change), 1)}" if change is not None else None),
-                  delta_color="inverse", help="Küme içi kareler toplamı; her iterasyonda azalır ya da aynı kalır.")
-        st.caption("Çizgiler merkezlerin başlangıçtan bu yana izlediği yol. İlk adımlarda merkezler hızla "
-                   "yer değiştirir, sonra yerine oturur.")
-    sse_all = pd.DataFrame({"İterasyon": range(1, len(hist) + 1), "SSE (milyon km²)": [h[2] / 1e6 for h in hist]})
-    fig = px.line(sse_all, x="İterasyon", y="SSE (milyon km²)", markers=True, color_discrete_sequence=[PALETTE[0]])
-    fig.add_vline(x=step, line_dash="dot", line_color=t.text2)
-    fig.update_layout(title="SSE iterasyonlarla azalır")
-    chart(style(fig, 240, legend=False), key="sse_iter")
-
-    # ---- k seçimi
-    st.subheader("Kaç küme? Dirsek yöntemi ve silhouette")
-    st.markdown(
-        "k büyüdükçe SSE her zaman azalır (k = n olsa SSE sıfır olur), bu yüzden \"en düşük SSE\" k seçmek için "
-        "kullanılamaz. **Dirsek yönteminde** SSE'nin azalışının belirgin şekilde yavaşladığı nokta (eğrinin "
-        "dirsek yaptığı yer) seçilir. **Silhouette** ise kümelerin ne kadar ayrık olduğunu ölçer; en yüksek "
-        "olduğu k da bir adaydır."
-    )
-    el = dirsek(data)
-    fig = make_subplots(rows=1, cols=2, subplot_titles=("Dirsek: k'ya göre SSE", "k'ya göre silhouette"))
-    fig.add_scatter(x=el["k"], y=el["sse"] / 1e6, mode="lines+markers", line=dict(color=PALETTE[0]), name="SSE",
-                    row=1, col=1, hovertemplate="k = %{x}<br>SSE = %{y:,.1f} milyon km²<extra></extra>")
-    fig.add_scatter(x=el["k"], y=el["silhouette"], mode="lines+markers", line=dict(color=PALETTE[1]),
-                    name="Silhouette", row=1, col=2, hovertemplate="k = %{x}<br>silhouette = %{y:.3f}<extra></extra>")
-    if k <= 40:
-        for col in (1, 2):
-            fig.add_vline(x=k, line_dash="dot", line_color=t.text2, row=1, col=col)
-    fig.update_xaxes(title="k")
-    fig.update_yaxes(title="SSE (milyon km²)", row=1, col=1)
-    chart(style(fig, 320, legend=False), key="dirsek")
-    best = el.loc[el["silhouette"].idxmax()]
-    st.caption(f"Noktalı çizgi şu an seçili k ({k}). Silhouette en yüksek k = {int(best.k)} için "
-               f"({sayi(best.silhouette, 2)}). Deprem verisinde belirgin bir dirsek yok: depremler birbirinden "
-               "ayrık yuvarlak gruplar değil, birbirine bağlanan uzun fay zonları oluşturuyor. Bu da K-Means'in "
-               "varsayımlarının bu veriye pek uymadığının bir başka işareti.")
 
 
 # ------------------------------------------------------------------ Karşılaştırma
