@@ -47,12 +47,7 @@ def mine_rules(ms: pd.DataFrame, attrs: list[str], min_support: float = 0.01,
     return out.sort_values(["lift", "güven"], ascending=False).reset_index(drop=True), len(freq)
 
 
-def independence_check(ms: pd.DataFrame, col_a: str, col_b: str) -> dict:
-    """Ki-kare bağımsızlık testi: iki öznitelik arasında gerçekten ilişki var mı?"""
-    from scipy.stats import chi2_contingency
-    tab = pd.crosstab(ms[col_a], ms[col_b])
-    chi2, p, dof, _ = chi2_contingency(tab)
-    n = tab.to_numpy().sum()
-    k = min(tab.shape) - 1
-    cramers_v = (chi2 / (n * k)) ** 0.5 if k > 0 else float("nan")
-    return {"chi2": float(chi2), "p": float(p), "dof": int(dof), "cramers_v": float(cramers_v), "table": tab}
+def share_by_group(ms: pd.DataFrame, col: str, min_mag: float = 4.0) -> pd.DataFrame:
+    """Her grupta (ör. her mevsimde) ana şokların yüzde kaçı min_mag ve üstü? Sütunlar: grup, ana_sok, oran."""
+    g = ms.groupby(col)["magnitude"].agg(ana_sok="size", oran=lambda m: (m >= min_mag).mean())
+    return g.reset_index().rename(columns={col: "grup"})

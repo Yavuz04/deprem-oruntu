@@ -1,7 +1,6 @@
-"""Ana şok / artçı ayrıştırma (Gardner-Knopoff 1974) ve artçı örüntüleri (Omori, Båth, üretkenlik)."""
+"""Ana şok / artçı ayrıştırma (Gardner-Knopoff 1974) ve basit artçı özetleri."""
 import numpy as np
 import pandas as pd
-from scipy.optimize import minimize
 
 from .geo import haversine_km
 from .preprocess import epoch_seconds
@@ -57,7 +56,7 @@ def gardner_knopoff(df: pd.DataFrame, window_scale: float = 1.0) -> pd.DataFrame
 
 
 def mainshock_stats(df: pd.DataFrame) -> pd.DataFrame:
-    """Her ana şok için artçı sayısı, en büyük artçı, Båth farkı ve dizi süresi."""
+    """Her ana şok için artçı sayısı, en büyük artçı ve dizi süresi."""
     keep = ["dizi_id", "time_utc", "latitude", "longitude", "depth_km", "magnitude", "mag_group",
             "yil", "mevsim", "gun_dilimi", "donem", "derinlik_sinifi", "buyukluk_sinifi"]
     ms = df[df["olay_turu"] == "Ana şok"][[c for c in keep if c in df.columns]].copy()
@@ -69,59 +68,20 @@ def mainshock_stats(df: pd.DataFrame) -> pd.DataFrame:
     ms = ms.join(g, on="dizi_id").join(fs, on="dizi_id")
     ms["artci_sayisi"] = ms["artci_sayisi"].fillna(0).astype(int)
     ms["oncu_sayisi"] = ms["oncu_sayisi"].fillna(0).astype(int)
-    ms["bath_farki"] = ms["magnitude"] - ms["en_buyuk_artci"]
     ms["dizi_suresi_gun"] = (ms["son_artci"] - ms["time_utc"]).dt.total_seconds() / 86400
     ms["artci_sinifi"] = pd.cut(ms["artci_sayisi"], [-1, 0, 9, np.inf],
                                 labels=["Artçı yok", "Az artçı (1-9)", "Çok artçı (10+)"]).astype(str)
     return ms.drop(columns=["son_artci"]).reset_index(drop=True)
 
 
-def productivity_fit(ms: pd.DataFrame, min_mag: float = 3.5, bin_w: float = 0.5):
-    """log10(ortalama artçı sayısı) = a + alpha * M  doğrusal ilişkisi (üretkenlik yasası)."""
-    d = ms[ms["magnitude"] >= min_mag].copy()
-    d["bin"] = (np.floor(d["magnitude"] / bin_w) * bin_w).round(1)
-    g = d.groupby("bin").agg(ortalama_artci=("artci_sayisi", "mean"), n=("artci_sayisi", "size")).reset_index()
-    g = g[(g["n"] >= 3) & (g["ortalama_artci"] > 0)]
-    if len(g) < 2:
-        return g, np.nan, np.nan
-    alpha, a = np.polyfit(g["bin"] + bin_w / 2, np.log10(g["ortalama_artci"]), 1)
-    return g, float(a), float(alpha)
+def aftershocks_by_mag(ms: pd.DataFrame, min_mag: float = 3.5, bin_w: float = 0.5, top: float = 7.0,
+                       min_n: int = 3) -> pd.DataFrame:
+    """Büyüklük aralığına göre ortalama artçı sayısı (0,5'lik aralıklar; top ve üstü tek aralık).
 
-
-def fit_omori(days_after: np.ndarray, t_start: float = 0.0, t_end: float | None = None) -> dict:
-    """Değiştirilmiş Omori yasası n(t) = K / (t + c)^p için en çok olabilirlik kestirimi (Ogata 1983)."""
-    t = np.asarray(days_after, dtype=float)
-    t = t[t > t_start]
-    if t_end is None:
-        t_end = float(t.max()) if len(t) else 1.0
-    t = t[t <= t_end]
-    N = len(t)
-    if N < 20:
-        return {"ok": False, "N": N}
-
-    def integral(c, p):
-        if abs(p - 1) < 1e-6:
-            return np.log((t_end + c) / (t_start + c))
-        return ((t_end + c) ** (1 - p) - (t_start + c) ** (1 - p)) / (1 - p)
-
-    def nll(x):
-        c, p = np.exp(x[0]), x[1]
-        A = integral(c, p)
-        if A <= 0 or not np.isfinite(A):
-            return 1e12
-        K = N / A
-        return -(N * np.log(K) - p * np.log(t + c).sum() - K * A)
-
-    best = None
-    bounds = [(np.log(1e-4), np.log(5.0)), (0.3, 3.0)]  # fiziksel olarak makul aralıklar
-    for c0 in (0.01, 0.1, 1.0):
-        r = minimize(nll, x0=[np.log(c0), 1.1], method="L-BFGS-B", bounds=bounds)
-        if best is None or r.fun < best.fun:
-            best = r
-    c, p = float(np.exp(best.x[0])), float(best.x[1])
-    K = N / integral(c, p)
-    return {"ok": True, "K": float(K), "c": c, "p": p, "N": N, "t_end": t_end}
-
-
-def omori_rate(t, K, c, p):
-    return K / (t + c) ** p
+    Sütunlar: alt (aralığın alt sınırı), ana_sok (o aralıktaki ana şok sayısı), ortalama_artci.
+    En az min_n ana şoku olan aralıklar döner (tek bir depremin ortalaması yanıltıcı olur).
+    """
+    d = ms[ms["magnitude"] >= min_mag]
+    alt = (np.floor(d["magnitude"] / bin_w + 1e-9) * bin_w).clip(upper=top).round(1).rename("alt")
+    g = d.groupby(alt)["artci_sayisi"].agg(ana_sok="size", ortalama_artci="mean").reset_index()
+    return g[g["ana_sok"] >= min_n].reset_index(drop=True)

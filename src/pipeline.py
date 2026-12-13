@@ -29,8 +29,6 @@ def run_pipeline(raw: pd.DataFrame, source_name: str):
         "ilk_olay": str(df["time_utc"].min()),
         "son_olay": str(df["time_utc"].max()),
         "mc": report["mc"],
-        "b_degeri": report["b_value"],
-        "b_hata": report["b_se"],
         "sabit_derinlik_orani": report["fixed_depth_ratio"],
         "n_ham": report["n_raw"],
         "n_temiz": report["n_clean"],

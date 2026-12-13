@@ -2,11 +2,9 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from sklearn.neighbors import BallTree
 
 from src.clustering import (NOISE, cluster_summary, k_distance, name_clusters, quality_scores,
                             run_dbscan, run_kmeans)
-from src.config import EARTH_RADIUS_KM
 from src.ui import (PALETTE, T, chart, cluster_colors, ders_notu, load_all, map_layout, page_header, sayi, style,
                     tablo, tam, yuzde)
 
@@ -109,24 +107,14 @@ def cluster_map(data, labels, names, color_all, light=False, tema=None):
 
 
 def metrik_satiri(n_kume, gurultu, q, k_etiket="Küme sayısı", gurultu_help=None):
-    m1, m2, m3, m4 = st.columns(4)
+    m1, m2, m3 = st.columns(3)
     m1.metric(k_etiket, n_kume)
     m2.metric("Gürültü oranı", yuzde(gurultu), help=gurultu_help)
     m3.metric("Silhouette", sayi(q["silhouette"], 2), help="−1 ile 1 arası; yüksek olması iyi. Formülü "
               "Karşılaştırma sekmesindeki yöntem notunda.")
-    m4.metric("Davies-Bouldin", sayi(q["davies_bouldin"], 2), help="0 ve üstü; düşük olması iyi.")
 
 
 # ------------------------------------------------------------------ DBSCAN
-@st.cache_data(show_spinner=False)
-def nokta_turleri(data, eps, min_samples, labels):
-    """DBSCAN nokta türleri: çekirdek (eps içinde en az min_samples nokta), sınır (çekirdeğe komşu), gürültü."""
-    coords = np.radians(data[["latitude", "longitude"]].to_numpy())
-    cnt = BallTree(coords, metric="haversine").query_radius(coords, r=eps / EARTH_RADIUS_KM, count_only=True)
-    core = cnt >= min_samples          # sorgu noktanın kendisini de sayar, sklearn DBSCAN ile aynı tanım
-    return int(core.sum()), int((~core & (labels >= 0)).sum()), int((labels < 0).sum())
-
-
 def tab_dbscan():
     """DBSCAN sonuçları ve küme özetleri."""
     with ders_notu("DBSCAN nasıl çalışır?"):
@@ -147,14 +135,13 @@ def tab_dbscan():
             "**K-Means'ten farkları:** küme sayısını önceden vermek gerekmez, kümeler her şekilde olabilir "
             "(fay hattı gibi uzun ve kıvrımlı), aykırı noktalar gürültü olarak ayrılır.\n\n"
             "**Bu projede:** Uzaklık, enlem-boylamdan Dünya yüzeyindeki gerçek mesafeyi veren **haversine** "
-            "formülüyle ölçüldü; ε km olarak verilip Dünya yarıçapına bölünerek radyana çevrildi. Komşu aramaları "
-            "**Ball Tree** veri yapısıyla hızlandırıldı. ε değerinin nasıl seçildiği *eps nasıl seçilir?* "
-            "sekmesinde."
+            "formülüyle ölçüldü; ε km olarak verilip Dünya yarıçapına bölünerek radyana çevrildi. ε değerinin nasıl "
+            "seçildiği *eps nasıl seçilir?* sekmesinde."
         )
     metrik_satiri(n_db, (lab_db == -1).mean(), q_db,
                   gurultu_help="Hiçbir yoğun bölgeye ait olmayan (dağınık) depremlerin oranı.")
-    core, border, noise = nokta_turleri(data, eps, min_samples, lab_db)
-    st.caption(f"Nokta türleri: **{tam(core)}** çekirdek · **{tam(border)}** sınır · **{tam(noise)}** gürültü "
+    noise = int((lab_db < 0).sum())
+    st.caption(f"**{tam(len(data) - noise)}** deprem bir kümeye atandı, **{tam(noise)}** deprem gürültü "
                f"(toplam {tam(len(data))} deprem)")
     fig, d_db = cluster_map(data, lab_db, names_db, color_all, tema=t.ad)
     chart(fig)
@@ -198,7 +185,7 @@ def tab_karsilastirma():
     """İki yöntemin ölçütleri ve yan yana haritaları."""
     with ders_notu("Küme kalitesi nasıl ölçülür?"):
         st.markdown(
-            "Etiketsiz veride doğru cevap bilinmediği için kümeler **iç ölçütlerle** değerlendirilir: "
+            "Etiketsiz veride doğru cevap bilinmediği için kümeler bir **iç ölçütle** değerlendirilir: "
             "kümeler kendi içinde sıkı, birbirinden ayrık mı?\n\n"
             "**Silhouette katsayısı** (her nokta için hesaplanıp ortalaması alınır):"
         )
@@ -207,24 +194,17 @@ def tab_karsilastirma():
             "- a(i): noktanın **kendi kümesindeki** noktalara ortalama uzaklığı (küçük olmalı),\n"
             "- b(i): noktanın **en yakın diğer kümedeki** noktalara ortalama uzaklığı (büyük olmalı).\n\n"
             "s(i) −1 ile 1 arasındadır: 1'e yakın = doğru kümede, 0 civarı = iki kümenin sınırında, "
-            "negatif = yanlış kümede.\n\n**Davies-Bouldin indeksi** (düşük olması iyi):"
-        )
-        st.latex(r"DB = \frac{1}{k}\sum_{i=1}^{k} \max_{j \ne i} \frac{\sigma_i + \sigma_j}{d(c_i, c_j)}")
-        st.markdown(
-            "- σᵢ: i. kümedeki noktaların merkeze ortalama uzaklığı (küme ne kadar dağınık),\n"
-            "- d(cᵢ, cⱼ): iki küme merkezi arasındaki uzaklık.\n\n"
-            "Her küme için ona en çok benzeyen (en kötü) komşu küme alınır ve ortalanır.\n\n"
-            "**Dikkat:** İki ölçüt de kümeleri *merkez etrafında toplanmış* kabul eder. DBSCAN'in uzun, kıvrımlı "
-            "kümeleri bu ölçütlerde doğal olarak düşük puan alır. Hesaplarda DBSCAN'in gürültü noktaları dahil "
+            "negatif = yanlış kümede.\n\n"
+            "**Dikkat:** Silhouette kümeleri *merkez etrafında toplanmış* kabul eder. DBSCAN'in uzun, kıvrımlı "
+            "kümeleri bu ölçütte doğal olarak düşük puan alır. Hesaplarda DBSCAN'in gürültü noktaları dahil "
             "edilmedi; büyük veride hız için 6.000 noktalık örneklem kullanıldı."
         )
     comp = pd.DataFrame({
-        "Ölçüt": ["Küme sayısı", "Gürültü olarak ayrılan", "Silhouette (yüksek iyi)", "Davies-Bouldin (düşük iyi)",
+        "Ölçüt": ["Küme sayısı", "Gürültü olarak ayrılan", "Silhouette (yüksek iyi)",
                   "Küme şekli varsayımı", "Önceden küme sayısı gerekir mi?", "Aykırı noktalar"],
         "DBSCAN": [str(n_db), yuzde((lab_db == -1).mean()), sayi(q_db["silhouette"], 2),
-                   sayi(q_db["davies_bouldin"], 2), "Serbest (uzun, ince, kıvrımlı olabilir)", "Hayır",
-                   "Gürültü olarak ayrılır"],
-        "K-Means": [str(k), "%0", sayi(q_km["silhouette"], 2), sayi(q_km["davies_bouldin"], 2),
+                   "Serbest (uzun, ince, kıvrımlı olabilir)", "Hayır", "Gürültü olarak ayrılır"],
+        "K-Means": [str(k), "%0", sayi(q_km["silhouette"], 2),
                     "Yuvarlak / dışbükey", "Evet (k)", "Bir kümeye zorla atanır"],
     })
     st.dataframe(comp, hide_index=True, width="stretch")
@@ -268,10 +248,8 @@ def tab_eps():
     fig.update_yaxes(range=[0, min(150, float(np.percentile(dist, 99)))])
     fig.update_xaxes(title="Depremler (komşu mesafesine göre sıralı)")
     chart(style(fig, 380, legend=False))
-    core, border, noise = nokta_turleri(data, eps, min_samples, lab_db)
-    st.caption(f"Seçili eps = {eps} km ve min_samples = {min_samples} ile depremlerin {yuzde(core / len(data))} "
-               f"kadarı çekirdek, {yuzde(border / len(data))} kadarı sınır noktası, {yuzde(noise / len(data))} "
-               "kadarı gürültü.")
+    st.caption(f"Seçili eps = {eps} km ve min_samples = {min_samples} ile depremlerin "
+               f"{yuzde((lab_db < 0).mean())} kadarı gürültü olarak ayrıldı.")
 
 
 # on_change="rerun": yalnızca açık sekmenin içeriği çizilir (önceden 4 harita birden, ~4 MB gidiyordu)

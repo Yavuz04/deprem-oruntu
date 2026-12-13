@@ -5,8 +5,8 @@ Türkiye ve yakın çevresinde 1990'dan bu yana kaydedilen depremlerde üç tür
 kataloğundan gelir; son dönem **AFAD'dan canlı** eklenir (ayrıntı: [Veri](#veri)).
 
 1. **Mekânsal kümeleme:** DBSCAN (haversine mesafe) ile deprem bölgeleri, K-Means ile karşılaştırma
-2. **Artçı analizi:** Gardner-Knopoff ile ana şok/artçı ayrımı, Omori, Båth ve üretkenlik yasaları
-3. **Birliktelik kuralları:** Ana şok özelliklerinden FP-Growth ile kural çıkarma, ki-kare ile doğrulama
+2. **Artçı analizi:** Gardner-Knopoff ile ana şok/artçı ayrımı, günlük artçı azalışı, büyüklüğe göre artçı sayısı
+3. **Birliktelik kuralları:** Ana şok özelliklerinden FP-Growth ile kural çıkarma, mevsim / gün dilimi karşılaştırması
 
 **Canlı site:** https://deprem-oruntu.streamlit.app
 
@@ -92,18 +92,18 @@ views/                   Sitenin sayfaları
   genel_bakis.py           özet, harita, yıllık dağılım
   canli.py                 dakikada bir yenilenen son depremler ve yorumları
   ilim.py                  seçilen il çevresindeki depremlerin özeti (?il=... bağlantısıyla)
-  veri_on_isleme.py        temizleme adımları, Mc, b-değeri, derinlik kalitesi
+  veri_on_isleme.py        temizleme adımları, büyüklük histogramı ve Mc, derinlik kalitesi
   kumeleme.py              DBSCAN / K-Means, silhouette, k-mesafe grafiği
-  artci.py                 deprem inceleme, Omori, Båth, üretkenlik
-  kurallar.py              FP-Growth kuralları, ki-kare testi
+  artci.py                 deprem inceleme, günlük artçı grafiği, büyüklüğe göre artçı sayısı
+  kurallar.py              FP-Growth kuralları, mevsim / gün dilimine göre yüzde karşılaştırması
   bulgular.py              veriden canlı hesaplanan bulgular ve sonuç
 src/
   config.py                sabitler, dosya yolları, bölge sınırları, 81 il merkezi
   ilim.py                  İlim sayfasının hesapları (yarıçap içi süzme, çember, yıllık sayılar)
-  preprocess.py            temizleme, Mc (maksimum eğrilik), b-değeri (Aki-Utsu), öznitelikler
-  decluster.py             Gardner-Knopoff, Omori (en çok olabilirlik), Båth, üretkenlik
-  clustering.py            DBSCAN, K-Means, kalite ölçütleri, k-mesafe
-  rules.py                 işlem tablosu, FP-Growth, birliktelik kuralları, ki-kare
+  preprocess.py            temizleme, Mc (maksimum eğrilik), öznitelikler
+  decluster.py             Gardner-Knopoff, ana şok özetleri, büyüklüğe göre ortalama artçı
+  clustering.py            DBSCAN, K-Means, silhouette, k-mesafe
+  rules.py                 işlem tablosu, FP-Growth, birliktelik kuralları, gruplara göre oranlar
   geo.py                   haversine, en yakın yer, km izdüşümü
   afad.py                  AFAD istemcisi: ilk kurulum, artımlı güncelleme, saat dilimi tespiti
   pipeline.py              ham katalogdan tüm analiz tablolarına giden zincir
@@ -126,9 +126,6 @@ açılır (kenar çubuğunda görünür). Bu durumda site yerelde ya da Türkiye
 
 - Gardner, J. K. & Knopoff, L. (1974). *Is the sequence of earthquakes in Southern California, with aftershocks
   removed, Poissonian?* BSSA 64(5).
-- Utsu, T. (1961); Ogata, Y. (1983). Değiştirilmiş Omori yasası ve en çok olabilirlik kestirimi.
-- Båth, M. (1965). *Lateral inhomogeneities of the upper mantle.* Tectonophysics 2.
-- Aki, K. (1965). Maximum likelihood estimate of b in the formula log N = a − bM.
 - Wiemer, S. & Wyss, M. (2000). Mc için maksimum eğrilik yöntemi.
 - Ester, M. vd. (1996). DBSCAN. KDD-96.
 - Han, J., Pei, J. & Yin, Y. (2000). FP-Growth. SIGMOD.

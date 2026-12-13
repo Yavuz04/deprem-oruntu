@@ -61,34 +61,30 @@ fig.update_yaxes(autorange="reversed")
 fig.update_xaxes(range=[0, steps["sonra"].max() * 1.15])
 chart(style(fig, 260, legend=False))
 
-st.subheader("Büyüklük–frekans dağılımı ve tamamlanmışlık (Mc)")
-mc, b = meta["mc"], meta["b_degeri"]
+st.subheader("Büyüklük dağılımı ve tamamlanmışlık (Mc)")
+mc = meta["mc"]
 m = np.round(pre_mc["magnitude"].to_numpy(), 1)
 bins = np.round(np.arange(m.min(), m.max() + 0.1, 0.1), 1)
-noncum = np.array([(m == x).sum() for x in bins])
-cum = np.array([(m >= x - 1e-9).sum() for x in bins])
-n_mc = (m >= mc - 1e-9).sum()
-a = np.log10(n_mc) + b * mc
-fit_x = bins[bins >= mc]
+counts = np.array([(m == x).sum() for x in bins])
 fig = go.Figure()
-fig.add_bar(x=bins, y=noncum, name="Her büyüklükteki deprem sayısı", marker_color=PALETTE[0], opacity=0.55)
-fig.add_scatter(x=bins, y=cum, name="Kümülatif (≥ M)", mode="markers", marker=dict(color=PALETTE[1], size=8))
-fig.add_scatter(x=fit_x, y=10 ** (a - b * fit_x), name=f"Gutenberg-Richter uyumu (b = {sayi(b, 2)})",
-                mode="lines", line=dict(color=t.ink, width=2, dash="dash"))
-fig.add_vline(x=mc, line_color=t.text2, line_dash="dot",
+fig.add_bar(x=bins, y=counts, marker_color=[PALETTE[0] if x >= mc - 1e-9 else t.text2 for x in bins],
+            hovertemplate="M%{x:.1f}: %{y:,} deprem<extra></extra>")
+fig.add_vline(x=mc - 0.05, line_color=t.text2, line_dash="dot",
               annotation_text=f"Mc = {sayi(mc, 1)}", annotation_position="top right")
 fig.update_yaxes(type="log", title="Deprem sayısı (log)")
-fig.update_xaxes(title="Büyüklük")
-chart(style(fig, 420))
+fig.update_xaxes(title="Büyüklük (0,1'lik aralıklar)")
+chart(style(fig, 400, legend=False))
+st.caption("Her çubuk o büyüklükteki deprem sayısı. Gri çubuklar Mc'nin altında kalıp analizden çıkarılan "
+           "depremler. Büyük depremler küçüklerden katlanarak daha seyrek olduğu için dikey eksen logaritmik.")
 n_kaynak, n_kaynak_alt3 = kaynak_katalog_ozeti()
 st.markdown(
-    f"- **Mc (tamamlanmışlık büyüklüğü):** Maksimum eğrilik yöntemiyle **{sayi(mc, 1)}** bulundu ve bu değerin "
-    "altındaki depremler analizden çıkarıldı. Bu değer dikkatle yorumlanmalı: kaynak katalog zaten **M ≥ 3,0** ile "
-    f"süzülmüş geliyor ({tam(n_kaynak)} kaydın yalnızca {tam(n_kaynak_alt3)} tanesi 3,0'ın altında), "
+    f"- **Mc (tamamlanmışlık büyüklüğü):** Ağın bütün depremleri kaçırmadan kaydedebildiği en küçük büyüklük. "
+    "Histogramın tepe noktası (en çok depremin kaydedildiği büyüklük) bulunup üstüne 0,2 eklendi (maksimum "
+    f"eğrilik yöntemi): **{sayi(mc, 1)}**. Bu değerin altındaki depremler analizden çıkarıldı.\n"
+    "- **Dikkat:** Kaynak katalog zaten **M ≥ 3,0** ile süzülmüş geliyor "
+    f"({tam(n_kaynak)} kaydın yalnızca {tam(n_kaynak_alt3)} tanesi 3,0'ın altında), "
     f"Mc = {sayi(mc, 1)} de bu kesimin hemen üstü. 1990'larda gerçek tamamlanmışlık muhtemelen daha yüksekti "
-    "(~3,5–3,6); o dönemin deprem sayıları bu yüzden dikkatle yorumlanmalı.\n"
-    f"- **b-değeri:** Aki-Utsu en çok olabilirlik yöntemiyle **{sayi(b, 3)} ± {sayi(meta['b_hata'], 3)}**. Tektonik "
-    "bölgeler için literatürde ~1 beklenir; sonuç bununla uyumlu, yani temizlenmiş katalog tutarlı görünüyor."
+    "(~3,5–3,6); o dönemin deprem sayıları bu yüzden dikkatle yorumlanmalı."
 )
 
 c1, c2 = st.columns(2)

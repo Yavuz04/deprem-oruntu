@@ -17,7 +17,7 @@ page_header("Türkiye Deprem Verisinden Örüntü Madenciliği", "Genel bakış"
 st.markdown(
     "Türkiye ve yakın çevresinde 1990'dan bu yana kaydedilen depremlerde **üç tür örüntü** aranıyor: "
     "depremlerin **mekânda** nasıl kümelendiği (DBSCAN, K-Means), büyük depremlerin **zamanda** nasıl artçı "
-    "dizileri ürettiği (Gardner-Knopoff, Omori) ve deprem özellikleri arasındaki **birliktelikler** (FP-Growth)."
+    "dizileri ürettiği (Gardner-Knopoff) ve deprem özellikleri arasındaki **birliktelikler** (FP-Growth)."
 )
 
 counts = meta["olay_turu_sayilari"]

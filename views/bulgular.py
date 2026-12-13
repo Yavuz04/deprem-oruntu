@@ -3,9 +3,8 @@ import pandas as pd
 import streamlit as st
 
 from src.clustering import NOISE, quality_scores, run_kmeans
-from src.decluster import fit_omori, productivity_fit
-from src.rules import independence_check
-from src.ui import load_all, page_header, sayi, yuzde
+from src.rules import share_by_group
+from src.ui import load_all, page_header, sayi, tam, yuzde
 
 df, ms, meta, _ = load_all()
 
@@ -37,24 +36,13 @@ def findings(df, ms):
     # Artçı
     vc = df["olay_turu"].value_counts(normalize=True)
     out["af_share"] = float(vc.get("Artçı", 0) + vc.get("Öncü", 0))
-    _, a, alpha = productivity_fit(ms)
-    out["alpha"] = alpha
-    b5 = ms[(ms["magnitude"] >= 5) & (ms["artci_sayisi"] > 0)]
-    out["bath"] = float(b5["bath_farki"].mean())
-    out["bath_n"] = len(b5)
+    out["af_by_class"] = ms.groupby("buyukluk_sinifi")["artci_sayisi"].mean().to_dict()
     big = ms.sort_values("magnitude").iloc[-1]
     seq = df[(df["dizi_id"] == big.dizi_id) & (df["olay_turu"] == "Artçı")]
     t = (seq["time_utc"] - big.time_utc).dt.total_seconds() / 86400
-    out["omori"] = fit_omori(t.to_numpy(), t_start=0.01)
-    out["big"] = (str(big.time_utc)[:10], float(big.magnitude))
-    p_vals = []
-    for _, r in ms[ms["magnitude"] >= 6].iterrows():
-        s = df[(df["dizi_id"] == r.dizi_id) & (df["olay_turu"] == "Artçı")]
-        f = fit_omori(((s["time_utc"] - r.time_utc).dt.total_seconds() / 86400).to_numpy(), t_start=0.01)
-        if f.get("ok") and f["N"] >= 50:
-            p_vals.append(f["p"])
-    out["p_all"] = (float(np.median(p_vals)), len(p_vals), float(np.percentile(p_vals, 25)),
-                    float(np.percentile(p_vals, 75))) if p_vals else None
+    out["big"] = (str(big.time_utc)[:10], float(big.magnitude), len(seq),
+                  float(seq["magnitude"].max()) if len(seq) else np.nan,
+                  float((t < 1).mean()) if len(seq) else np.nan, float((t < 7).mean()) if len(seq) else np.nan)
     # Kurallar
     out["r_mag"] = rule(ms, "buyukluk_sinifi", "M5-5.9", "artci_sinifi", "Çok artçı (10+)")
     out["r_mag6"] = rule(ms, "buyukluk_sinifi", "M6+", "artci_sinifi", "Çok artçı (10+)")
@@ -68,9 +56,9 @@ def findings(df, ms):
             deep_regions.append((reg, conf, lift, n_a))
     out["deep_regions"] = sorted(deep_regions, key=lambda x: -x[2])[:3]
     out["deep_base"] = float((ms["derinlik_sinifi"] == "Derin (>40 km)").mean())
-    out["chi_season"] = independence_check(ms, "mevsim", "buyukluk_sinifi")["p"]
-    out["chi_hour"] = independence_check(ms, "gun_dilimi", "buyukluk_sinifi")["p"]
-    out["chi_mag_af"] = independence_check(ms, "buyukluk_sinifi", "artci_sinifi")
+    out["m4_genel"] = float((ms["magnitude"] >= 4).mean())
+    out["m4_mevsim"] = share_by_group(ms, "mevsim")["oran"].agg(["min", "max"]).tolist()
+    out["m4_saat"] = share_by_group(ms, "gun_dilimi")["oran"].agg(["min", "max"]).tolist()
     return out
 
 
@@ -83,10 +71,10 @@ st.markdown("""
 |---|---|---|---|
 | Veri ön işleme | Temizleme, tekrar ayıklama, Mc ile indirgeme, ayrıklaştırma | – | Analize uygun, tutarlı katalog |
 | Kümeleme | **DBSCAN** (yoğunluk tabanlı), **K-Means** (bölümleme tabanlı) | Denetimsiz | Deprem bölgeleri (fay zonları) |
-| Küme değerlendirme | Silhouette, Davies-Bouldin ve k-mesafe grafiği | – | Parametre seçimi ve yöntem karşılaştırması |
+| Küme değerlendirme | Silhouette ve k-mesafe grafiği | – | Parametre seçimi ve yöntem karşılaştırması |
 | Ön işleme (alan bilgisi) | Gardner-Knopoff ile artçı ayrıştırma | Kural tabanlı | Bağımsız ana şok kataloğu |
 | Birliktelik kuralları | **FP-Growth**; destek, güven, lift | Denetimsiz | Özellikler arası "eğer → ise" ilişkileri |
-| İstatistiksel doğrulama | Ki-kare bağımsızlık testi, Cramér V | – | Hangi kuralların tesadüf olmadığı |
+| Görsel doğrulama | Gruplara göre yüzde karşılaştırması (çubuk grafik) | – | Mevsim ve gün diliminin büyüklüğü etkilemediği |
 """)
 
 st.header("1 · Mekânsal örüntüler")
@@ -104,39 +92,36 @@ st.markdown(
 )
 
 st.header("2 · Zamansal örüntüler (artçılar)")
-om = f["omori"]
-pa = f["p_all"]
+ac = f["af_by_class"]
+b_tarih, b_m, b_n, b_max, b_1g, b_7g = f["big"]
 st.markdown(
     f"- Mc üstündeki depremlerin **{pct(f['af_share'])}** kadarı bir ana şokun artçısı veya öncüsü. Yani katalog "
     "zamanda bağımsız olaylardan oluşmuyor; bu yüzden kümeleme ve kurallar ana şoklar üzerinde yapıldı.\n"
-    f"- **Üretkenlik:** Büyüklükte 1 birimlik artış ortalama artçı sayısını yaklaşık **{sayi(10 ** f['alpha'], 0)} kat** "
-    f"artırıyor (α = {sayi(f['alpha'], 2)}).\n"
-    f"- **Båth yasası:** M ≥ 5 olan {f['bath_n']} ana şokta en büyük artçı ana şoktan ortalama "
-    f"**{sayi(f['bath'], 2)}** birim küçük (literatür: ~1,2).\n"
-    + (f"- **Omori yasası:** {pd.Timestamp(f['big'][0]).strftime('%d.%m.%Y')} M{sayi(f['big'][1], 1)} depreminin artçıları n(t) = K/(t+c)^p ile "
-       f"**p = {sayi(om['p'], 2)}** olacak şekilde azalıyor. " if om.get("ok") else "")
-    + (f"En az 50 artçısı olan {pa[1]} M ≥ 6 dizide p'nin medyanı **{sayi(pa[0], 2)}** "
-       f"(çeyrekler arası {sayi(pa[2], 2)}–{sayi(pa[3], 2)}); "
-       "literatürde genellikle 0,9–1,5 arası." if pa else "")
+    "- **Büyük depremler daha çok artçı üretiyor:** ortalama artçı sayısı "
+    + ", ".join(f"{k} ana şoklarda **{sayi(ac[k], 1)}**" for k in ["M<4", "M4-4.9", "M5-5.9", "M6+"] if k in ac)
+    + ".\n"
+    + (f"- **Artçılar hızla azalıyor:** {pd.Timestamp(b_tarih).strftime('%d.%m.%Y')} M{sayi(b_m, 1)} depreminin "
+       f"{tam(b_n)} artçısının {pct(b_1g)} kadarı ilk 24 saatte, {pct(b_7g)} kadarı ilk 7 günde geldi. "
+       f"En büyük artçı M{sayi(b_max, 1)}." if b_n else "")
 )
 
 st.header("3 · Birliktelik kuralları")
 s, c, l, n_ac, n_a = f["r_mag"]
 s6, c6, l6, n6, na6 = f["r_mag6"]
 deep_txt = "; ".join(f"**Bölge={r} → Derin (>40 km)**: güven {sayi(cf, 2)}, lift {sayi(lf, 1)}" for r, cf, lf, _ in f["deep_regions"])
-chi = f["chi_mag_af"]
 st.markdown(
     f"- **Büyüklük=M5-5.9 → Çok artçı (10+)**: güven {sayi(c, 2)}, lift **{sayi(l, 0)}** ({n_ac}/{n_a} ana şok). "
-    f"M6+ için güven {sayi(c6, 2)}. Büyüklük ile artçı sınıfı arasındaki ilişki güçlü (Cramér V = {sayi(chi['cramers_v'], 2)}). "
+    f"M6+ için güven {sayi(c6, 2)}. "
     "Ancak bu ilişki kısmen yöntemin kendisinden geliyor: Gardner-Knopoff'un artçı penceresi büyüklükle birlikte "
     "büyüdüğü için büyük ana şoklara daha çok artçı düşmesi zaten beklenir. Yani bu kural bir keşif değil, "
     "beklenen bir doğrulama.\n"
     f"- Derin depremler bölgeye bağlı: tüm ana şokların yalnızca {pct(f['deep_base'])} kadarı 40 km'den derin, "
     f"ama {deep_txt}. Bu bölgeler, Afrika levhasının Anadolu altına daldığı Helen ve Kıbrıs yaylarına karşılık "
     "geliyor. Yani kural madenciliği bilinen bir tektonik gerçeği veriden kendi başına buldu.\n"
-    f"- **Mevsim** ve **gün dilimi** ile büyüklük arasında anlamlı ilişki bulunamadı (ki-kare p = "
-    f"{sayi(f['chi_season'], 2)} ve {sayi(f['chi_hour'], 2)}). \"Depremler gece/yazın daha büyük olur\" gibi "
-    "inanışları veri desteklemiyor. Bu özniteliklerle çıkan kurallar tesadüfi; bu yüzden Birliktelik Kuralları "
+    f"- **Mevsim** ve **gün dilimi** büyüklüğü etkilemiyor: M ≥ 4 ana şokların oranı mevsimlere göre "
+    f"{pct(f['m4_mevsim'][0], 1)}–{pct(f['m4_mevsim'][1], 1)}, gün dilimlerine göre "
+    f"{pct(f['m4_saat'][0], 1)}–{pct(f['m4_saat'][1], 1)} arasında (tüm ana şoklarda {pct(f['m4_genel'], 1)}). "
+    "\"Depremler gece/yazın daha büyük olur\" gibi inanışları veri desteklemiyor. Bu özniteliklerle çıkan kurallar tesadüfi; bu yüzden Birliktelik Kuralları "
     "sayfasında varsayılan olarak kapalılar."
 )
 
@@ -159,7 +144,6 @@ st.markdown(
 st.header("Geliştirme önerileri")
 st.markdown(
     "- Büyüklükleri Türkiye için türetilmiş dönüşüm bağıntılarıyla tek Mw ölçeğine getirmek\n"
-    "- Bölgelere göre b-değeri haritası çıkarmak\n"
     "- Gardner-Knopoff yerine Reasenberg veya en yakın komşu (Zaliapin) yöntemiyle artçı ayrıştırma yapıp sonuçları "
     "karşılaştırmak\n"
     "- Ardışık örüntü madenciliği (sequential pattern mining) ile bölgeler arası deprem göçünü incelemek"
@@ -168,9 +152,6 @@ st.header("Kaynakça")
 st.markdown(
     "- Gardner, J. K. & Knopoff, L. (1974). *Is the sequence of earthquakes in Southern California, with "
     "aftershocks removed, Poissonian?* BSSA 64(5).\n"
-    "- Utsu, T. (1961); Ogata, Y. (1983). Değiştirilmiş Omori yasası ve en çok olabilirlik kestirimi.\n"
-    "- Båth, M. (1965). *Lateral inhomogeneities of the upper mantle.* Tectonophysics 2.\n"
-    "- Aki, K. (1965). Maximum likelihood estimate of b in the formula log N = a − bM.\n"
     "- Wiemer, S. & Wyss, M. (2000). Mc için maksimum eğrilik yöntemi.\n"
     "- Ester, M. vd. (1996). DBSCAN. KDD-96.\n"
     "- Han, J., Pei, J. & Yin, Y. (2000). FP-Growth. SIGMOD."

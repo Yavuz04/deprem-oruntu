@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 from sklearn.cluster import DBSCAN, KMeans
-from sklearn.metrics import davies_bouldin_score, silhouette_score
+from sklearn.metrics import silhouette_score
 
 from .config import EARTH_RADIUS_KM
 from .geo import nearest_place, to_xy_km
@@ -52,18 +52,17 @@ def cluster_summary(df: pd.DataFrame, label_col: str) -> pd.DataFrame:
 
 
 def quality_scores(df: pd.DataFrame, labels: np.ndarray, sample: int = 6000, seed: int = 0) -> dict:
-    """Silhouette (yüksek iyi) ve Davies-Bouldin (düşük iyi). Gürültü noktaları dahil edilmez."""
+    """Silhouette katsayısı (yüksek iyi). Gürültü noktaları dahil edilmez."""
     mask = labels >= 0
     if len(np.unique(labels[mask])) < 2:
-        return {"silhouette": np.nan, "davies_bouldin": np.nan}
+        return {"silhouette": np.nan}
     xy = to_xy_km(df["latitude"].to_numpy(), df["longitude"].to_numpy())[mask]
     lab = labels[mask]
     rng = np.random.default_rng(seed)
     if len(lab) > sample:
         idx = rng.choice(len(lab), sample, replace=False)
         xy, lab = xy[idx], lab[idx]
-    return {"silhouette": float(silhouette_score(xy, lab)),
-            "davies_bouldin": float(davies_bouldin_score(xy, lab))}
+    return {"silhouette": float(silhouette_score(xy, lab))}
 
 
 def k_distance(df: pd.DataFrame, k: int) -> np.ndarray:

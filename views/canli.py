@@ -1,11 +1,11 @@
-import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
 from src import afad
 from src.clustering import NOISE
-from src.live import OUTSIDE, aftershock_link, assign_region, expectations, mag_class, region_history
+from src.live import (OUTSIDE, aftershock_link, assign_region, expectations, mag_class, mean_aftershocks,
+                      region_history)
 from src.ui import EVENT_COLORS, chart, load_all, map_layout, page_header, sayi, tablo, yuzde
 
 df, ms, meta, _ = load_all()
@@ -60,16 +60,16 @@ def panel():
     m4.metric("M ≥ 4", int((ev["magnitude"] >= 4).sum()))
 
     # ---- Öne çıkan deprem: çalışma alanı içindeki en büyük (alan dışı için katalogdan yorum yapılamaz)
-    tab, a, alpha = expectations(ms)
+    tab, by_mag = expectations(ms)
     inside = ev[ev["bolge"] != OUTSIDE]
     if inside.empty:
         st.info("Bu aralıkta çalışma alanı içinde deprem yok; alan dışındaki depremler yalnızca listede gösteriliyor.")
     else:
-        featured(inside.loc[inside["magnitude"].idxmax()], tab, a, alpha)
+        featured(inside.loc[inside["magnitude"].idxmax()], tab, by_mag)
     events_map_and_table(ev)
 
 
-def featured(big, tab, a, alpha):
+def featured(big, tab, by_mag):
     reg = region_history(ms, big.bolge) if big.bolge != NOISE else {}
     with st.container(key="glass_featured"):
         st.markdown(f"#### Öne çıkan: M{sayi(big.magnitude, 1)} · {big.yer} · {big.zaman:%d.%m.%Y %H:%M}")
@@ -86,15 +86,19 @@ def featured(big, tab, a, alpha):
                          f"{sayi(big.ana_soktan_gun, 1)} gün sonra).")
         else:
             lines.append("- **Bağımsız deprem:** Yakın zamanda, yakında daha büyük bir deprem yok; ana şok adayı.")
-            if big.magnitude >= 3.5 and np.isfinite(alpha):
+            if big.magnitude >= 3.5:
                 mc = mag_class(big.magnitude)
                 if mc in tab.index:
                     p_many = tab.loc[mc].get("Çok artçı (10+)", 0)
                     p_none = tab.loc[mc].get("Artçı yok", 0)
-                    lines.append(f"- **Geçmiş örüntülere göre:** {mc} sınıfındaki ana şokların {yuzde(p_none)} "
-                                 f"kadarında hiç artçı (M ≥ {sayi(meta['mc'], 1)}) olmadı, {yuzde(p_many)} kadarında "
-                                 f"10'dan fazla oldu. Üretkenlik ilişkisine göre beklenen ortalama artçı sayısı "
-                                 f"≈ {sayi(10 ** (a + alpha * big.magnitude), 0)}.")
+                    txt = (f"- **Geçmiş örüntülere göre:** {mc} sınıfındaki ana şokların {yuzde(p_none)} "
+                           f"kadarında hiç artçı (M ≥ {sayi(meta['mc'], 1)}) olmadı, {yuzde(p_many)} kadarında "
+                           "10'dan fazla oldu.")
+                    ort = mean_aftershocks(by_mag, big.magnitude)
+                    if ort:
+                        aralik = f"M{sayi(ort[0], 1)}+" if ort[0] >= 7 else f"M{sayi(ort[0], 1)}–{sayi(ort[0] + 0.4, 1)}"
+                        txt += f" {aralik} ana şokların ortalama artçı sayısı ≈ {sayi(ort[1], 0)}."
+                    lines.append(txt)
         st.markdown("\n".join(lines))
         st.caption("Bu bir tahmin değil; geçmiş katalogda aynı özellikteki depremlerde ne olduğunun özetidir.")
 

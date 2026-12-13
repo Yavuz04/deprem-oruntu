@@ -1,10 +1,9 @@
-import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from src.preprocess import DEPTH_LABELS, FIXED_DEPTH_LABEL, MAG_LABELS
-from src.rules import ATTRIBUTES, independence_check, mine_rules
-from src.ui import T, chart, ders_notu, load_all, page_header, sayi, style, tablo, tam, yuzde
+from src.preprocess import FIXED_DEPTH_LABEL
+from src.rules import ATTRIBUTES, mine_rules, share_by_group
+from src.ui import PALETTE, T, chart, ders_notu, load_all, page_header, sayi, style, tablo, tam, yuzde
 
 df, ms, meta, _ = load_all()
 t = T()   # oturumun teması (koyu / açık)
@@ -64,13 +63,13 @@ with ders_notu("Destek, güven, lift ve FP-Growth"):
     )
 
 c1, c2 = st.columns([3, 2])
-# Mevsim ve gün dilimi varsayılan olarak kapalı: ki-kare testi bunların büyüklükle ilişkisiz olduğunu gösteriyor
-# (Bulgular sayfası), tabloda varsayılan olarak görünmeleri bununla çelişirdi. İstenirse elle eklenebilir.
+# Mevsim ve gün dilimi varsayılan olarak kapalı: sayfanın sonundaki karşılaştırma bunların büyüklükle ilişkisiz
+# olduğunu gösteriyor, tabloda varsayılan olarak görünmeleri bununla çelişirdi. İstenirse elle eklenebilir.
 attrs = c1.multiselect("Kullanılacak öznitelikler", list(ATTRIBUTES),
                        default=[a for a in ATTRIBUTES if a not in ("mevsim", "gun_dilimi")],
                        format_func=lambda c: ATTRIBUTES[c], placeholder="Öznitelik seç",
                        help="Sepetlere hangi özelliklerin gireceği. En az iki tane seçilmeli. Mevsim ve gün dilimi "
-                            "varsayılan olarak kapalı (ki-kare testine göre büyüklükle ilişkisizler) ama eklenebilir. "
+                            "varsayılan olarak kapalı (sayfa sonundaki karşılaştırmaya göre büyüklükle ilişkisizler) ama eklenebilir. "
                             f"Derinliği '{FIXED_DEPTH_LABEL}' olan ana şoklarda derinlik sepete girmez.")
 target = c2.selectbox("Sağ tarafta (ise) olsun", ["Hepsi"] + [ATTRIBUTES[a] for a in attrs],
                       help="Örneğin yalnızca artçı sayısını açıklayan kuralları görmek için 'Artçı' seç.")
@@ -134,46 +133,35 @@ fig.update_traces(marker=dict(size=10, line=dict(color=t.surface, width=2)))   #
 fig.update_layout(title="Kurallar: destek – güven (renk: lift)")
 chart(style(fig, 400, legend=False))
 
-# ------------------------------------------------------------------ Bağımsızlık testi
-st.header("Bir ilişki gerçek mi? Ki-kare bağımsızlık testi")
+# ------------------------------------------------------------------ Mevsim / gün dilimi karşılaştırması
+st.header("Gece veya yazın daha büyük deprem olur mu?")
 st.markdown(
-    "Kural madenciliği bir ilişkiyi *önerir*. İki özniteliğin gerçekten ilişkili olup olmadığını istatistiksel "
-    "olarak sınamak için **ki-kare (χ²) bağımsızlık testi** uygulanır: iki özniteliğin çapraz tablosundaki "
-    "gözlenen sayılar, öznitelikler bağımsız olsaydı beklenecek sayılarla karşılaştırılır. **p < 0,05** ise "
-    "bağımsızlık reddedilir. Büyük veride çok küçük farklar bile anlamlı çıkabildiği için ilişkinin **gücü** "
-    "ayrıca **Cramér V** katsayısıyla ölçülür (0 = ilişki yok, 1 = tam ilişki)."
+    "Kural madenciliği bir ilişkiyi yalnızca *önerir*. Mevsim veya gün dilimi depremin büyüklüğünü gerçekten "
+    "etkileseydi, bazı mevsimlerde (ya da saatlerde) büyük depremlerin payı belirgin biçimde yüksek olurdu. "
+    "Aşağıda her grupta ana şokların **yüzde kaçının M ≥ 4** olduğu gösteriliyor; kesikli çizgi tüm ana şoklardaki oran."
 )
-opts = [a for a in ATTRIBUTES if a != "bolge"]
-c1, c2 = st.columns(2)
-a = c1.selectbox("Öznitelik A", opts, index=opts.index("mevsim"), format_func=lambda c: ATTRIBUTES[c])
-b = c2.selectbox("Öznitelik B", opts, index=opts.index("buyukluk_sinifi"), format_func=lambda c: ATTRIBUTES[c])
-if a == b:
-    st.warning("İki farklı öznitelik seç.")
-    st.stop()
-res = independence_check(ms, a, b)
-m1, m2, m3 = st.columns(3)
-m1.metric("χ²", sayi(res["chi2"], 1))
-m2.metric("p-değeri", "< 0,001" if res["p"] < 0.001 else sayi(res["p"], 3),
-          help="Öznitelikler gerçekte bağımsız olsaydı bu kadar (ya da daha) büyük bir farkın tesadüfen çıkma olasılığı.")
-m3.metric("Cramér V", sayi(res["cramers_v"], 3), help="İlişkinin gücü: ~0,1 zayıf, ~0,3 orta, ≥0,5 güçlü.")
-if res["p"] < 0.05:
-    st.success(f"p < 0,05: **{ATTRIBUTES[a]}** ile **{ATTRIBUTES[b]}** arasında istatistiksel olarak anlamlı bir "
-               f"ilişki var (gücü: V = {sayi(res['cramers_v'], 2)}).", icon=":material/check_circle:")
-else:
-    st.info(f"p ≥ 0,05: **{ATTRIBUTES[a]}** ile **{ATTRIBUTES[b]}** arasında anlamlı bir ilişki bulunamadı. "
-            "Bu tür bir kural çıksa bile tesadüf olarak yorumlanmalı.", icon=":material/info:")
-tab = res["table"]
-ORDERS = {"buyukluk_sinifi": MAG_LABELS, "derinlik_sinifi": DEPTH_LABELS + [FIXED_DEPTH_LABEL],
-          "mevsim": ["İlkbahar", "Yaz", "Sonbahar", "Kış"],
-          "artci_sinifi": ["Artçı yok", "Az artçı (1-9)", "Çok artçı (10+)"],
+genel = float((ms["magnitude"] >= 4).mean())
+ORDERS = {"mevsim": ["İlkbahar", "Yaz", "Sonbahar", "Kış"],
           "gun_dilimi": ["Gece (00-06)", "Sabah (06-12)", "Öğleden sonra (12-18)", "Akşam (18-24)"]}
-if a in ORDERS:
-    tab = tab.reindex([x for x in ORDERS[a] if x in tab.index])
-if b in ORDERS:
-    tab = tab[[x for x in ORDERS[b] if x in tab.columns]]
-pct = (tab.div(tab.sum(axis=1), axis=0) * 100).round(1)
-# Skalanın uç adımları kullanılmıyor: hücre yazıları en koyu ve en açık tonlarda okunmaz hâle gelirdi
-fig = px.imshow(pct, text_auto=".1f", color_continuous_scale=t.seq[:6], aspect="auto",
-                labels={"x": ATTRIBUTES[b], "y": ATTRIBUTES[a], "color": "Satır %"})
-fig.update_layout(title=f"Her {ATTRIBUTES[a].lower()} için {ATTRIBUTES[b].lower()} dağılımı (satır yüzdesi)")
-chart(style(fig, 360, legend=False))
+oranlar = {}
+c1, c2 = st.columns(2)
+for c, col, baslik in [(c1, "mevsim", "Mevsimlere göre"), (c2, "gun_dilimi", "Gün dilimlerine göre")]:
+    g = share_by_group(ms, col).set_index("grup").reindex(ORDERS[col]).reset_index()
+    oranlar[col] = g["oran"]
+    fig = px.bar(g, x="grup", y=g["oran"] * 100, text=[yuzde(v, 1) for v in g["oran"]],
+                 color_discrete_sequence=[PALETTE[0]], labels={"grup": "", "y": "M ≥ 4 olan ana şok (%)"})
+    fig.update_traces(textposition="outside", cliponaxis=False, customdata=g["ana_sok"],
+                      hovertemplate="%{x}: %{text} · %{customdata} ana şok<extra></extra>")
+    fig.add_hline(y=genel * 100, line_dash="dash", line_color=t.text2,
+                  annotation_text=f"Tümü: {yuzde(genel, 1)}", annotation_position="top left")
+    fig.update_yaxes(range=[0, max(g["oran"].max(), genel) * 100 * 1.35])
+    fig.update_layout(title=f"{baslik} M ≥ 4 ana şok oranı")
+    with c:
+        chart(style(fig, 340, legend=False))
+mevsim, saat = oranlar["mevsim"], oranlar["gun_dilimi"]
+st.markdown(
+    f"Oran mevsimlere göre **{yuzde(mevsim.min(), 1)}–{yuzde(mevsim.max(), 1)}**, gün dilimlerine göre "
+    f"**{yuzde(saat.min(), 1)}–{yuzde(saat.max(), 1)}** arasında; tüm ana şoklarda {yuzde(genel, 1)}. Çubuklar "
+    "hemen hemen eşit: **mevsim ve gün dilimi depremin büyüklüğünü etkilemiyor.** Bu özniteliklerle çıkan "
+    "kurallar tesadüfi olacağı için yukarıdaki tabloda varsayılan olarak kapalılar."
+)

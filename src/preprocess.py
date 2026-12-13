@@ -41,18 +41,6 @@ def magnitude_of_completeness(mags: np.ndarray, bin_width: float = 0.1, correcti
     return float(np.round(vals[np.argmax(counts)] + correction, 1))
 
 
-def b_value(mags: np.ndarray, mc: float, bin_width: float = 0.1) -> tuple[float, float]:
-    """Aki-Utsu en çok olabilirlik b-değeri ve Shi-Bolt standart hatası."""
-    m = np.asarray(mags)
-    m = m[m >= mc - 1e-9]
-    n = len(m)
-    if n < 30:
-        return np.nan, np.nan
-    b = np.log10(np.e) / (m.mean() - (mc - bin_width / 2))
-    se = 2.3 * b**2 * np.sqrt(((m - m.mean()) ** 2).sum() / (n * (n - 1)))
-    return float(b), float(se)
-
-
 def epoch_seconds(times: pd.Series) -> np.ndarray:
     """Zaman damgalarını saniye cinsinden sayıya çevirir (birimden bağımsız)."""
     return (times - pd.Timestamp("1970-01-01", tz="UTC")).dt.total_seconds().to_numpy()
@@ -133,12 +121,9 @@ def preprocess(df: pd.DataFrame) -> tuple[pd.DataFrame, dict, pd.DataFrame]:
     df["buyukluk_sinifi"] = pd.cut(df["magnitude"], MAG_BINS, labels=MAG_LABELS, right=False).astype(str)
     df["onceki_olaydan_saat"] = df["time_utc"].diff().dt.total_seconds() / 3600
 
-    b, b_se = b_value(df["magnitude"].to_numpy(), mc)
     report = {
         "steps": steps,
         "mc": mc,
-        "b_value": b,
-        "b_se": b_se,
         "n_raw": n0,
         "n_clean": len(df),
         "fixed_depth_ratio": float(df["fixed_depth"].mean()),

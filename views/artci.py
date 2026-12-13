@@ -1,10 +1,9 @@
 import numpy as np
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
 import streamlit as st
 
-from src.decluster import fit_omori, gk_window, omori_rate, productivity_fit
+from src.decluster import aftershocks_by_mag, gk_window
 from src.geo import haversine_km, nearest_place
 from src.ui import PALETTE, T, chart, ders_notu, load_all, map_layout, page_header, sayi, style, tablo, tam
 
@@ -69,18 +68,16 @@ else:
 
 seq["gun"] = (seq["time_utc"] - main.time_utc).dt.total_seconds() / 86400
 n = len(seq)
-max_af = seq["magnitude"].max() if n else np.nan
-fit = fit_omori(seq["gun"].to_numpy(), t_start=0.01, t_end=days) if n else {"ok": False}
+big_af = seq.loc[seq["magnitude"].idxmax()] if n else None
 
-m1, m2, m3, m4, m5 = st.columns(5)
-m1.metric("Artçı sayısı", tam(n))
-m2.metric("En büyük artçı", f"M{sayi(max_af, 1)}" if n else "–")
-m3.metric("Båth farkı (ΔM)", sayi(main.magnitude - max_af, 1) if n else "–",
-          help="Ana şok ile en büyük artçı arasındaki fark. Båth yasasına göre ortalama ~1,2.")
-m4.metric("Omori p", sayi(fit["p"], 2) if fit.get("ok") else "–",
-          help="Artçı sayısının azalma hızı. Literatürde genellikle 0,9–1,5.")
-m5.metric("Omori c (gün)", sayi(fit["c"], 3) if fit.get("ok") else "–",
-          help="Ana şoktan hemen sonraki kısa gecikme süresi (ilk saatlerdeki eksik kayıtları da yansıtır).")
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Ana şok", f"M{sayi(main.magnitude, 1)}")
+m2.metric("Artçı sayısı", tam(n))
+m3.metric("En büyük artçı", f"M{sayi(big_af.magnitude, 1)}" if n else "–",
+          help=(f"{big_af.time_utc.tz_convert('Europe/Istanbul'):%d.%m.%Y %H:%M} (ana şoktan "
+                f"{sayi(big_af.gun, 1)} gün sonra)") if n else None)
+m4.metric("İlk 24 saatteki artçı", tam(int((seq["gun"] < 1).sum())) if n else "–",
+          help="Ana şoktan sonraki ilk 24 saatte kaydedilen artçı sayısı.")
 
 left, right = st.columns([3, 2])
 with left:
@@ -109,64 +106,41 @@ with left:
         st.info("Bu ana şokun M ≥ Mc artçısı bulunmuyor.")
 with right:
     if n:
-        daily = seq[seq["gun"] <= 60].groupby(np.floor(seq["gun"]).astype(int)).size()
-        daily = daily.reindex(range(0, min(61, int(days) + 1)), fill_value=0)
-        fig = px.bar(x=daily.index, y=daily.values, labels={"x": "Ana şoktan sonraki gün", "y": "Artçı sayısı"},
-                     color_discrete_sequence=[PALETTE[0]], title="İlk 60 gün, günlük artçı sayısı")
-        chart(style(fig, 250, legend=False))
-    if fit.get("ok"):
-        edges = np.logspace(np.log10(0.01), np.log10(days), 25)
-        cnt, _ = np.histogram(seq["gun"], edges)
-        mid = np.sqrt(edges[:-1] * edges[1:])
-        rate = cnt / np.diff(edges)
-        ok = cnt > 0
-        fig = go.Figure()
-        fig.add_scatter(x=mid[ok], y=rate[ok], mode="markers", name="Gözlenen",
-                        marker=dict(color=PALETTE[0], size=8))
-        tt = np.logspace(np.log10(0.01), np.log10(days), 100)
-        fig.add_scatter(x=tt, y=omori_rate(tt, fit["K"], fit["c"], fit["p"]), mode="lines",
-                        name=f"Omori uyumu (p = {sayi(fit['p'], 2)})", line=dict(color=PALETTE[1], width=2))
-        fig.update_xaxes(type="log", title="Ana şoktan sonraki süre (gün, log)")
-        fig.update_yaxes(type="log", title="Artçı / gün (log)")
-        fig.update_layout(title="Omori yasası: n(t) = K / (t + c)^p")
-        chart(style(fig, 300))
-    elif n:
-        st.caption("Omori uyumu için en az 20 artçı gerekiyor.")
+        n_gun = min(60, int(days))
+        daily = seq[seq["gun"] < n_gun].groupby(np.floor(seq["gun"]).astype(int)).size()
+        daily = daily.reindex(range(0, n_gun), fill_value=0)
+        fig = px.bar(x=daily.index + 1, y=daily.values,
+                     labels={"x": "Ana şoktan sonraki gün", "y": "Artçı sayısı"},
+                     color_discrete_sequence=[PALETTE[0]], title=f"Günlük artçı sayısı (ilk {n_gun} gün)")
+        fig.update_traces(hovertemplate="%{x}. gün: %{y} artçı<extra></extra>")
+        chart(style(fig, 480, legend=False))
+        gun = lambda k: int(daily.get(k - 1, 0))
+        st.caption(f"1. gün {tam(gun(1))} artçı, 7. gün {tam(gun(7))}"
+                   + (f", 30. gün {tam(gun(30))}" if n_gun >= 30 else "")
+                   + ". Artçılar ilk günlerde yoğun, sonra hızla seyrekleşiyor.")
 
 # ------------------------------------------------------------------ Genel örüntüler
 st.header("Tüm katalogdaki genel örüntüler")
-c1, c2 = st.columns(2)
+st.subheader("Büyük depremler daha çok artçı üretir")
+g = aftershocks_by_mag(ms)
+g["Büyüklük"] = [f"M{sayi(a, 1)}+" if a >= 7 else f"M{sayi(a, 1)}–{sayi(a + 0.4, 1)}" for a in g["alt"]]
+c1, c2 = st.columns([3, 2])
 with c1:
-    g, a, alpha = productivity_fit(ms)
-    fig = go.Figure()
-    fig.add_scatter(x=g["bin"] + 0.25, y=g["ortalama_artci"], mode="markers", name="Gözlenen ortalama",
-                    marker=dict(color=PALETTE[0], size=10),
-                    customdata=g["n"], hovertemplate="M %{x:.2f} · ort. %{y:.1f} artçı · %{customdata} ana şok")
-    xx = np.linspace(3.5, 8, 50)
-    fig.add_scatter(x=xx, y=10 ** (a + alpha * xx), mode="lines", name=f"log N = {sayi(a, 2)} + {sayi(alpha, 2)}·M",
-                    line=dict(color=PALETTE[1], width=2))
-    fig.update_yaxes(type="log", title="Ortalama artçı sayısı (log)")
+    fig = px.bar(g, x="Büyüklük", y="ortalama_artci", text=[sayi(v, 1) for v in g["ortalama_artci"]],
+                 color_discrete_sequence=[PALETTE[0]], labels={"ortalama_artci": "Ortalama artçı sayısı (log)"})
+    fig.update_traces(textposition="outside", cliponaxis=False, customdata=g["ana_sok"],
+                      hovertemplate="%{x}: ortalama %{text} artçı · %{customdata} ana şok<extra></extra>")
+    fig.update_yaxes(type="log")
     fig.update_xaxes(title="Ana şok büyüklüğü")
-    fig.update_layout(title="Üretkenlik: büyüklük arttıkça artçı sayısı")
-    chart(style(fig, 380))
-    st.markdown(f"Büyüklükteki **1 birimlik artış**, ortalama artçı sayısını yaklaşık **{sayi(10 ** alpha, 0)} katına** "
-                f"çıkarıyor (α = {sayi(alpha, 2)}). Literatürde α genellikle 0,8–1,0 aralığında raporlanır.")
+    fig.update_layout(title="Büyüklük aralığına göre ortalama artçı sayısı")
+    chart(style(fig, 380, legend=False))
 with c2:
-    b5 = ms[(ms["magnitude"] >= 5.0) & (ms["artci_sayisi"] > 0)]
-    fig = px.histogram(b5, x="bath_farki", nbins=20, color_discrete_sequence=[PALETTE[0]],
-                       labels={"bath_farki": "ΔM = ana şok − en büyük artçı"})
-    ymax = np.histogram(b5["bath_farki"], bins=20)[0].max() * 1.1
-    fig.update_traces(showlegend=False)
-    fig.add_scatter(x=[b5["bath_farki"].mean()] * 2, y=[0, ymax], mode="lines",
-                    line=dict(color=PALETTE[1], width=2), name=f"Bu verinin ortalaması: {sayi(b5['bath_farki'].mean(), 2)}")
-    fig.add_scatter(x=[1.2, 1.2], y=[0, ymax], mode="lines", line=dict(color=t.ink, width=2, dash="dot"),
-                    name="Båth yasası: 1,2")
-    fig.update_yaxes(title="Ana şok sayısı")
-    fig.update_layout(title="Båth yasası (M ≥ 5 ana şoklar)", bargap=0.05)
-    chart(style(fig, 380))
-    st.markdown(f"M ≥ 5 olan {len(b5)} ana şokta en büyük artçı, ana şoktan ortalama **{sayi(b5['bath_farki'].mean(), 2)}** "
-                f"birim küçük. Küçük ana şoklar dahil edilmedi: M3,5'lik bir ana şokun artçıları Mc = {sayi(meta['mc'], 1)} "
-                f"sınırı nedeniyle en fazla {sayi(3.5 - meta['mc'], 1)} küçük olabilir ve bu, ortalamayı yapay olarak düşürür.")
+    st.dataframe(tablo(g[["Büyüklük", "ana_sok", "ortalama_artci"]].rename(
+        columns={"ana_sok": "Ana şok", "ortalama_artci": "Ort. artçı"}), {"Ana şok": 0, "Ort. artçı": 1}),
+        hide_index=True, width="stretch", height=380)
+st.caption(f"Her aralıktaki ana şokların ortalama artçı (M ≥ {sayi(meta['mc'], 1)}) sayısı. Büyüklük arttıkça "
+           "ortalama artçı sayısı katlanarak büyüyor; bu yüzden dikey eksen logaritmik. En az 3 ana şoku olan "
+           "aralıklar gösterildi.")
 
 st.subheader("Artçıları çıkarmak katalogu nasıl değiştiriyor?")
 y = df.groupby("yil").size().rename("Tüm depremler").to_frame()

@@ -6,7 +6,7 @@ from sklearn.neighbors import BallTree
 from . import config as C
 from .clustering import NOISE
 from .config import EARTH_RADIUS_KM
-from .decluster import gk_window, productivity_fit
+from .decluster import aftershocks_by_mag, gk_window
 from .geo import haversine_km
 from .preprocess import MAG_BINS, MAG_LABELS
 
@@ -65,10 +65,20 @@ def aftershock_link(events: pd.DataFrame, ms: pd.DataFrame) -> pd.DataFrame:
 
 
 def expectations(ms: pd.DataFrame):
-    """Geçmiş veriden: büyüklük sınıfına göre artçı olasılıkları ve üretkenlik doğrusu."""
+    """Geçmiş veriden: büyüklük sınıfına göre artçı olasılıkları ve büyüklük aralığına göre ortalama artçı sayısı."""
     tab = pd.crosstab(ms["buyukluk_sinifi"], ms["artci_sinifi"], normalize="index")
-    _, a, alpha = productivity_fit(ms)
-    return tab, a, alpha
+    return tab, aftershocks_by_mag(ms)
+
+
+def mean_aftershocks(by_mag: pd.DataFrame, m: float, bin_w: float = 0.5, top: float = 7.0):
+    """m büyüklüğündeki bir ana şokun düştüğü aralıktaki (alt sınır, ortalama artçı); aralık yoksa None.
+    Yalnızca en üst aralık (top ve üstü) açık uçludur."""
+    if by_mag.empty or m < by_mag["alt"].min():
+        return None
+    row = by_mag[by_mag["alt"] <= m + 1e-9].iloc[-1]
+    if m >= row["alt"] + bin_w and row["alt"] < top:
+        return None   # m'nin aralığında yeterli ana şok yok
+    return float(row["alt"]), float(row["ortalama_artci"])
 
 
 def mag_class(m: float) -> str:
