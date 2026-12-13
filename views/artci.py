@@ -4,7 +4,7 @@ import plotly.express as px
 import streamlit as st
 
 from src.decluster import aftershocks_by_mag, gk_window
-from src.geo import haversine_km, nearest_place
+from src.geo import nearest_place
 from src.ui import PALETTE, T, chart, ders_notu, load_all, map_layout, page_header, sayi, style, tablo, tam
 
 df, ms, meta, _ = load_all()
@@ -29,8 +29,7 @@ Ayıklanmazsa:
 Bu yüzden veri madenciliği adımlarından önce katalog **ana şoklara indirgenir** (sismolojide *declustering*).
 Gardner-Knopoff yöntemi her depreme büyüklüğüne bağlı bir **zaman-mesafe penceresi** tanır; büyükten küçüğe
 gidilerek bir depremin penceresine düşen daha küçük depremler onun *artçısı* (önceyse *öncüsü*) olarak
-etiketlenir. Pencere boyutları aşağıdaki tabloda. Öncüler için süre penceresi en fazla **30 gün**: tam
-pencere geriye doğru uygulanınca (M7+'da ~950 gün) yıllar önceki bağımsız depremler de öncü sayılırdı.
+etiketlenir. Pencere boyutları aşağıdaki tabloda.
 """)
 
 with st.expander("Gardner-Knopoff pencere boyutları"):
@@ -39,32 +38,20 @@ with st.expander("Gardner-Knopoff pencere boyutları"):
     st.dataframe(tablo(pd.DataFrame({"Büyüklük": mm, "Mesafe penceresi (km)": L.round(0),
                                      "Süre penceresi (gün)": T.round(0)}),
                        {"Büyüklük": 1, "Mesafe penceresi (km)": 0, "Süre penceresi (gün)": 0}), hide_index=True)
-    st.caption("Yöntem depremi tek bir nokta kabul eder. M7+ depremlerde fay kırığı yüzlerce km olabildiği için "
-               "artçıların bir kısmı pencerenin dışında kalabilir. Aşağıdaki incelemede 'Özel pencere' ile bu "
-               "düzeltilebilir.")
+    st.caption("Örneğin M6'lık bir depremden sonraki ~500 gün içinde ve ~53 km yakınındaki daha küçük depremler "
+               "onun artçısı sayılır.")
 
 # ------------------------------------------------------------------ Ana şok inceleme
 st.header("Bir depremi incele")
 cands = ms[ms["magnitude"] >= 5.5].sort_values("magnitude", ascending=False).copy()
 cands["etiket"] = cands.apply(lambda r: f"{r.time_utc.tz_convert('Europe/Istanbul'):%d.%m.%Y} · M{sayi(r.magnitude, 1)} · "
                                         f"{nearest_place(r.latitude, r.longitude)} yakını", axis=1)
-c1, c2 = st.columns([2, 2])
-choice = c1.selectbox("Ana şok", cands["etiket"].tolist(), help="M ≥ 5,5 ana şoklar, büyükten küçüğe. "
+choice = st.selectbox("Ana şok", cands["etiket"].tolist(), help="M ≥ 5,5 ana şoklar, büyükten küçüğe. "
                       "Listede yazarak arayabilirsin (ör. bir il adı).")
 main = cands[cands["etiket"] == choice].iloc[0]
-mode = c2.radio("Artçılar nasıl seçilsin?", ["Gardner-Knopoff dizisi", "Özel pencere"], horizontal=True)
 
-L0, T0 = gk_window(main.magnitude)
-if mode == "Gardner-Knopoff dizisi":
-    seq = df[(df["dizi_id"] == main.dizi_id) & (df["olay_turu"] == "Artçı")].copy()
-    radius, days = float(L0), float(T0)
-else:
-    c1, c2 = st.columns(2)
-    radius = c1.slider("Yarıçap (km)", 10, 400, int(max(L0, 50)), 5)
-    days = c2.slider("Süre (gün)", 7, 1500, int(min(T0, 365)), 1)
-    after = df[(df["time_utc"] > main.time_utc) &
-               (df["time_utc"] <= main.time_utc + pd.Timedelta(days=days))]
-    seq = after[haversine_km(main.latitude, main.longitude, after["latitude"], after["longitude"]) <= radius].copy()
+_, days = gk_window(main.magnitude)
+seq = df[(df["dizi_id"] == main.dizi_id) & (df["olay_turu"] == "Artçı")].copy()
 
 seq["gun"] = (seq["time_utc"] - main.time_utc).dt.total_seconds() / 86400
 n = len(seq)

@@ -55,13 +55,10 @@ if n_db < 2:
     st.stop()
 
 with st.container(key="glass_controls_km"):
-    c1, c2, c3 = st.columns([3, 2, 3])
+    c1, c2 = st.columns([3, 2])
     same_k = c1.toggle("K-Means için k = DBSCAN küme sayısı", value=True,
                        help="Açıkken iki yöntem aynı sayıda kümeyle karşılaştırılır. Kapatırsan k'yı kendin seçersin.")
     k = n_db if same_k else c2.slider("K-Means k", 2, 80, min(n_db, 80))
-    color_all = c3.toggle("DBSCAN'de tüm kümeleri renklendir", value=False,
-                          help="Kapalıyken en büyük 8 küme ayrı renkte, diğerleri gri gösterilir. "
-                               "Açıkken 8 renk tekrar eder; komşu kümeler aynı renge düşebilir.")
 lab_km, names_km, q_km = kmeans_cached(data, k)
 
 
@@ -143,7 +140,7 @@ def tab_dbscan():
     noise = int((lab_db < 0).sum())
     st.caption(f"**{tam(len(data) - noise)}** deprem bir kümeye atandı, **{tam(noise)}** deprem gürültü "
                f"(toplam {tam(len(data))} deprem)")
-    fig, d_db = cluster_map(data, lab_db, names_db, color_all, tema=t.ad)
+    fig, d_db = cluster_map(data, lab_db, names_db, False, tema=t.ad)
     chart(fig)
     st.caption("Kümeler, ağırlık merkezine en yakın il veya bölgenin adıyla isimlendirildi. Gri noktalar 9. ve "
                "sonraki kümeler, zemine yakın soluk gri noktalar gürültü (hiçbir yoğun bölgeye ait olmayan depremler).")
@@ -220,7 +217,7 @@ def tab_karsilastirma():
     a, b = st.columns(2)
     with a:
         st.markdown("**DBSCAN**")
-        chart(cluster_map(data, lab_db, names_db, color_all, light=True, tema=t.ad)[0], key="cmp_db")
+        chart(cluster_map(data, lab_db, names_db, False, light=True, tema=t.ad)[0], key="cmp_db")
     with b:
         st.markdown("**K-Means**")
         chart(cluster_map(data, lab_km, names_km, True, light=True, tema=t.ad)[0], key="cmp_km")

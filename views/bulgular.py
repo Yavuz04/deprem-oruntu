@@ -127,26 +127,21 @@ st.markdown(
 
 st.header("Sınırlılıklar")
 st.markdown(
-    f"- Katalog farklı büyüklük ölçeklerini (Md, ML, mb, Mw) karıştırıyor. Tek bir Mw ölçeğine dönüştürme "
-    "yapılmadı.\n"
-    f"- Kaynak katalog **M ≥ 3,0** ile süzülmüş geliyor; Mc = {sayi(meta['mc'], 1)} bu kesimin hemen üstü. "
-    "1990'larda gerçek tamamlanmışlık muhtemelen daha yüksekti (~3,5–3,6), bu yüzden o dönemin deprem sayıları "
-    "dikkatle yorumlanmalı.\n"
-    f"- Depremlerin {pct(meta['sabit_derinlik_orani'])} kadarında derinlik çözülemediği için sabit bir değer "
-    "(0/5/10/33 km) atanmış. Bu depremler ayrı bir *Belirsiz (sabit derinlik)* sınıfına alındı ve kurallara "
-    "girmiyor; derinlikle ilgili sonuçlar yalnızca derinliği çözülmüş depremlere dayanıyor.\n"
-    "- Gardner-Knopoff depremi nokta kabul eder. M7+ depremlerin yüzlerce km'lik kırıklarında artçıların bir "
-    "kısmı pencere dışında kalabilir.\n"
-    + ("- AFAD kataloğu canlı güncellendiği için sayılar zamanla değişir; sonuçlar raporlanırken veri tarihi "
-       "belirtilmelidir." if meta.get("mod") == "canli" else
-       f"- Veri kaynağı: {meta['kaynak']}. AFAD kataloğu ile karşılaştırma ileriki çalışma olarak bırakıldı.")
+    f"- Mc = {sayi(meta['mc'], 1)} altındaki küçük depremler katalogda eksik olduğu için analiz dışında bırakıldı; "
+    "sonuçlar yalnızca bu eşiğin üstündeki depremler için geçerli.\n"
+    f"- Depremlerin {pct(meta['sabit_derinlik_orani'])} kadarında derinlik gerçek bir ölçüm değil (gizli eksik "
+    "değer). Bunlar ayrı bir sınıfa alındı; derinlikle ilgili sonuçlar yalnızca ölçülmüş derinliklere dayanıyor.\n"
+    "- Artçı ayrıştırma sabit bir zaman-mesafe penceresiyle yapıldı; çok büyük depremlerde uzaktaki artçıların bir "
+    "kısmı pencerenin dışında kalabilir.\n"
+    + ("- Veri AFAD'dan canlı güncellendiği için sayılar zamanla değişir; sonuçlar raporlanırken veri tarihi "
+       "belirtilmelidir." if meta.get("mod") == "canli" else f"- Veri kaynağı: {meta['kaynak']}.")
 )
 st.header("Geliştirme önerileri")
 st.markdown(
-    "- Büyüklükleri Türkiye için türetilmiş dönüşüm bağıntılarıyla tek Mw ölçeğine getirmek\n"
-    "- Gardner-Knopoff yerine Reasenberg veya en yakın komşu (Zaliapin) yöntemiyle artçı ayrıştırma yapıp sonuçları "
-    "karşılaştırmak\n"
-    "- Ardışık örüntü madenciliği (sequential pattern mining) ile bölgeler arası deprem göçünü incelemek"
+    "- **Sınıflandırma:** Bir ana şokun çok artçı üretip üretmeyeceğini büyüklük, derinlik ve bölge "
+    "özniteliklerinden bir karar ağacıyla tahmin etmek\n"
+    "- **Farklı kümeleme yöntemleri:** HDBSCAN veya OPTICS ile bölgeleri bulup DBSCAN sonuçlarıyla karşılaştırmak\n"
+    "- **Ardışık örüntü madenciliği** (sequential pattern mining) ile bölgeler arası deprem göçünü incelemek"
 )
 st.header("Kaynakça")
 st.markdown(
