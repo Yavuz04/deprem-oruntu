@@ -1,6 +1,6 @@
-# Tasarım sistemi: "cam panel" arayüz, turkuaz vurgu (src/style.css ile birlikte çalışır).
+# Tasarım sistemi: "cam panel" arayüz, turkuaz vurgu (arayuz/style.css ile birlikte çalışır).
 # İki tema var: koyu (varsayılan) ve açık. Kenar çubuğundaki "Görünüm" düğmesi aralarında geçiş yapar.
-# Renk değerleri src/ui.py içindeki TEMALAR sözlüğüyle aynı tutulmalı.
+# Renk değerleri arayuz/tema.py içindeki TEMALAR sözlüğüyle aynı tutulmalı.
 [theme]
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
 headingFont = "Inter"

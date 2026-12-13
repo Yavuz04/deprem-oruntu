@@ -1,11 +1,20 @@
+"""ARTÇI ANALİZİ (ADIM 2): Gardner-Knopoff ile ana şok / artçı ayrımı ve artçı örüntüleri.
+
+Hesaplar: analiz/artci.py. Sayfanın akışı:
+  1. Bir ana şok seç → artçılarının haritası ve günlük artçı sayısı
+  2. Tüm katalog → büyüklüğe göre ortalama artçı, artçılar çıkarılınca yıllık sayılar
+"""
 import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from src.decluster import aftershocks_by_mag, gk_window
-from src.geo import nearest_place
-from src.ui import PALETTE, T, chart, ders_notu, load_all, map_layout, page_header, sayi, style, tablo, tam
+from analiz.artci import aftershocks_by_mag, daily_counts, gk_window, sequence_aftershocks
+from analiz.cografya import nearest_place
+from arayuz.gorunum import chart, ders_notu, map_layout, page_header, sayi, style, tablo, tam
+from arayuz.tema import PALETTE, T
+from arayuz.veri_yukleme import load_all
+
 
 df, ms, meta, _ = load_all()
 t = T()   # oturumun teması (koyu / açık)
@@ -51,9 +60,7 @@ choice = st.selectbox("Ana şok", cands["etiket"].tolist(), help="M ≥ 5,5 ana 
 main = cands[cands["etiket"] == choice].iloc[0]
 
 _, days = gk_window(main.magnitude)
-seq = df[(df["dizi_id"] == main.dizi_id) & (df["olay_turu"] == "Artçı")].copy()
-
-seq["gun"] = (seq["time_utc"] - main.time_utc).dt.total_seconds() / 86400
+seq = sequence_aftershocks(df, main)          # bu ana şokun artçıları ('gun': ana şoktan kaç gün sonra)
 n = len(seq)
 big_af = seq.loc[seq["magnitude"].idxmax()] if n else None
 
@@ -94,8 +101,7 @@ with left:
 with right:
     if n:
         n_gun = min(60, int(days))
-        daily = seq[seq["gun"] < n_gun].groupby(np.floor(seq["gun"]).astype(int)).size()
-        daily = daily.reindex(range(0, n_gun), fill_value=0)
+        daily = daily_counts(seq, n_gun)
         fig = px.bar(x=daily.index + 1, y=daily.values,
                      labels={"x": "Ana şoktan sonraki gün", "y": "Artçı sayısı"},
                      color_discrete_sequence=[PALETTE[0]], title=f"Günlük artçı sayısı (ilk {n_gun} gün)")

@@ -1,10 +1,17 @@
+"""BULGULAR VE SONUÇ: üç analizin özet bulguları. Tüm sayılar veriden anında hesaplanır.
+
+Hesaplar: findings() fonksiyonu, analiz/ klasöründeki fonksiyonları kullanır.
+"""
 import numpy as np
 import pandas as pd
 import streamlit as st
 
-from src.clustering import NOISE, quality_scores, run_kmeans
-from src.rules import share_by_group
-from src.ui import load_all, page_header, sayi, tam, yuzde
+from analiz.artci import sequence_aftershocks
+from analiz.kumeleme import NOISE, run_kmeans, silhouette
+from analiz.kurallar import rule_measures, share_by_group
+from arayuz.gorunum import page_header, sayi, tam, yuzde
+from arayuz.veri_yukleme import load_all
+
 
 df, ms, meta, _ = load_all()
 
@@ -13,37 +20,34 @@ st.caption("Bu sayfadaki tüm sayılar veriden canlı hesaplanır; veri güncell
 
 
 def rule(ms, a_col, a_val, c_col, c_val):
-    """Tek bir kuralın destek, güven ve lift değeri."""
-    A = ms[a_col] == a_val
-    Cc = ms[c_col] == c_val
-    sup = (A & Cc).mean()
-    conf = (A & Cc).sum() / max(A.sum(), 1)
-    return sup, conf, conf / max(Cc.mean(), 1e-9), int((A & Cc).sum()), int(A.sum())
+    """Tek bir kuralın (destek, güven, lift, ikisi birden görülen sayı, sol tarafın sayısı)."""
+    r = rule_measures(ms, a_col, a_val, c_col, c_val)
+    return r["destek"], r["guven"], r["lift"], r["n_ab"], r["n_a"]
 
 
 @st.cache_data
 def findings(df, ms):
+    """Sayfadaki bütün sayıları tek seferde hesaplar (önbellekte tutulur)."""
     out = {}
-    # Kümeleme
+    # ---- 1. Kümeleme: bölge sayısı, gürültü oranı, en büyük bölgeler, silhouette
     lab = ms["kume"].to_numpy()
     out["n_clusters"] = int(lab.max() + 1)
     out["noise"] = float((lab == -1).mean())
     top = ms[ms["bolge"] != NOISE]["bolge"].value_counts().head(5)
     out["top_regions"] = list(top.items())
-    q_db = quality_scores(ms, lab)
-    q_km = quality_scores(ms, run_kmeans(ms, out["n_clusters"]))
-    out["sil_db"], out["sil_km"] = q_db["silhouette"], q_km["silhouette"]
-    # Artçı
+    out["sil_db"] = silhouette(ms, lab)
+    out["sil_km"] = silhouette(ms, run_kmeans(ms, out["n_clusters"]))
+    # ---- 2. Artçılar: artçı oranı, büyüklüğe göre ortalama artçı, en büyük depremin artçı dizisi
     vc = df["olay_turu"].value_counts(normalize=True)
     out["af_share"] = float(vc.get("Artçı", 0) + vc.get("Öncü", 0))
     out["af_by_class"] = ms.groupby("buyukluk_sinifi")["artci_sayisi"].mean().to_dict()
     big = ms.sort_values("magnitude").iloc[-1]
-    seq = df[(df["dizi_id"] == big.dizi_id) & (df["olay_turu"] == "Artçı")]
-    t = (seq["time_utc"] - big.time_utc).dt.total_seconds() / 86400
+    seq = sequence_aftershocks(df, big)
+    t = seq["gun"]                                   # ana şoktan kaç gün sonra
     out["big"] = (str(big.time_utc)[:10], float(big.magnitude), len(seq),
                   float(seq["magnitude"].max()) if len(seq) else np.nan,
                   float((t < 1).mean()) if len(seq) else np.nan, float((t < 7).mean()) if len(seq) else np.nan)
-    # Kurallar
+    # ---- 3. Kurallar: büyüklük → artçı, bölge → derin deprem, mevsim / gün dilimi kontrolü
     out["r_mag"] = rule(ms, "buyukluk_sinifi", "M5-5.9", "artci_sinifi", "Çok artçı (10+)")
     out["r_mag6"] = rule(ms, "buyukluk_sinifi", "M6+", "artci_sinifi", "Çok artçı (10+)")
     deep = ms[ms["derinlik_sinifi"] == "Derin (>40 km)"]["bolge"].value_counts()

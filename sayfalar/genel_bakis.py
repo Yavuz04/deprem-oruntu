@@ -1,12 +1,19 @@
+"""GENEL BAKIŞ: katalogun özeti (M4+ depremler haritası, yıllara göre deprem sayısı, olay türü oranları).
+
+Hesap yok; temiz katalog (df) ve olay türü sayıları doğrudan gösterilir.
+"""
 import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.config import LAT_MAX, LAT_MIN, LON_MAX, LON_MIN
-from src.geo import nearest_place
-from src.ui import (EVENT_COLORS, EVENT_ORDER, T, chart, kpi_cards, load_all, map_layout, page_header, panel_title,
-                    sayi, segment_bar, source_note, stat_strip, style, tam, yuzde)
+from analiz.ayarlar import LAT_MAX, LAT_MIN, LON_MAX, LON_MIN
+from analiz.cografya import nearest_place
+from arayuz.gorunum import (chart, kpi_cards, map_layout, page_header, panel_title, sayi, segment_bar, source_note,
+                            stat_strip, style, tam, yuzde)
+from arayuz.tema import EVENT_COLORS, EVENT_ORDER, T
+from arayuz.veri_yukleme import load_all
+
 
 df, ms, meta, _ = load_all()
 t = T()   # oturumun teması (koyu / açık)

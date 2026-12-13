@@ -1,6 +1,6 @@
 /* Deprem Örüntü tasarım sistemi: cam paneller + turkuaz vurgu.
    Bu dosya koyu temanın değerlerini taşır; açık tema yalnızca style-light.css'teki değişkenleri ezer.
-   Tema renkleri .streamlit/config.toml'da, grafik renkleri src/ui.py'de; üçü aynı değerleri kullanır.
+   Tema renkleri .streamlit/config.toml'da, grafik renkleri arayuz/tema.py'de; üçü aynı değerleri kullanır.
    Hareket ilkeleri: yalnızca transform/opacity canlandırılır, özel ease-out eğrisi, UI geçişleri < 300 ms,
    hover efektleri yalnızca fareli cihazlarda, prefers-reduced-motion'da hareket kalkar. */
 

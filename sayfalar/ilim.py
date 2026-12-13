@@ -1,13 +1,20 @@
+"""İLİM: seçilen ilin merkezine 25/50/100 km'den yakın depremlerin özeti (?il=Bolu bağlantısıyla).
+
+Hesaplar: analiz/ilim.py. Geçmiş verinin betimlemesidir, tahmin değildir.
+"""
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from src import afad
-from src import config as C
-from src.clustering import NOISE
-from src.ilim import ILLER, alan_disina_tasiyor, bolge_dagilimi, daire, il_bul, yaricap_ici, yillik_sayilar
-from src.ui import (ACCENT, EVENT_COLORS, PALETTE, T, chart, kpi_cards, load_all, map_layout, page_header,
-                    panel_title, sayi, segment_bar, style, tablo, tam)
+from analiz import ayarlar as C
+from analiz.ilim import ILLER, alan_disina_tasiyor, bolge_dagilimi, daire, il_bul, yaricap_ici, yillik_sayilar
+from analiz.kumeleme import NOISE
+from arayuz.gorunum import (chart, kpi_cards, map_layout, page_header, panel_title, sayi, segment_bar, style, tablo,
+                            tam)
+from arayuz.tema import ACCENT, EVENT_COLORS, PALETTE, T
+from arayuz.veri_yukleme import load_all
+from veri_kaynaklari import afad
+
 
 df, ms, meta, _ = load_all()
 t = T()   # oturumun teması (koyu / açık)
@@ -167,7 +174,7 @@ with c2:
                         [(ad, n, c) for (ad, n), c in zip(parcalar, renkler)]
                         + ([(NOISE, daginik, t.noise)] if daginik else []),
                         f"{tam(len(cevre_ana))} ana şok")
-        st.page_link("views/kumeleme.py", label="Deprem bölgeleri nasıl bulundu?", icon=":material/arrow_forward:")
+        st.page_link("sayfalar/kumeleme.py", label="Deprem bölgeleri nasıl bulundu?", icon=":material/arrow_forward:")
 
 # ---- 5. Yıllara göre deprem sayısı
 with st.container(key="glass_ilim_yillik"):

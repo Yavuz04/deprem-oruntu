@@ -1,12 +1,19 @@
+"""CANLI TAKİP: AFAD'ın son depremleri, geçmiş örüntülerle yorumlanarak gösterilir.
+
+Hesaplar: analiz/canli.py (bölge atama, artçı ilişkisi, beklenen artçı). Dakikada bir yenilenir.
+"""
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from src import afad
-from src.clustering import NOISE
-from src.live import (OUTSIDE, aftershock_link, assign_region, expectations, mag_class, mean_aftershocks,
-                      region_history)
-from src.ui import EVENT_COLORS, chart, load_all, map_layout, page_header, sayi, tablo, yuzde
+from analiz.canli import (OUTSIDE, aftershock_link, assign_region, expectations, mag_class, mean_aftershocks,
+                          region_history)
+from analiz.kumeleme import NOISE
+from arayuz.gorunum import chart, map_layout, page_header, sayi, tablo, yuzde
+from arayuz.tema import EVENT_COLORS
+from arayuz.veri_yukleme import load_all
+from veri_kaynaklari import afad
+
 
 df, ms, meta, _ = load_all()
 

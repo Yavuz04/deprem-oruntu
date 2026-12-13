@@ -1,32 +1,45 @@
-"""Proje genelinde kullanılan sabitler ve dosya yolları."""
+"""PROJENİN AYARLARI: dosya yolları, çalışma alanı, eşik değerleri ve yer koordinatları.
+
+Projedeki "sihirli sayılar" burada toplanır. Bir eşiği değiştirmek isteyen başka dosyaya bakmaz.
+"""
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-RAW_DIR = ROOT / "data" / "raw"
-PROCESSED_DIR = ROOT / "data" / "processed"
-CACHE_DIR = ROOT / "data" / "cache"          # sitenin çalışma anında yazdığı dosyalar (git dışı)
+# ---------------------------------------------------------------- Dosya yolları
+ROOT = Path(__file__).resolve().parent.parent      # proje klasörü
+RAW_DIR = ROOT / "data" / "raw"                    # ham veri (katalog + AFAD arşivi)
+PROCESSED_DIR = ROOT / "data" / "processed"        # hazır hesaplanmış yedek tablolar
+CACHE_DIR = ROOT / "data" / "cache"                # sitenin çalışırken yazdığı dosyalar (git'e girmez)
 
-# Varsayılan ham veri: USGS + EMSC + ISC birleşik Türkiye kataloğu (1990-2026)
+# Ana veri seti: USGS + EMSC + ISC kayıtları birleştirilmiş Türkiye kataloğu (1990-2026)
 DEFAULT_RAW = RAW_DIR / "katalog_1990_2026.parquet"
 
+# Yedek (çevrimdışı) mod için hazır sonuçlar: `python -m analiz.hesapla` üretir
 CLEAN_FILE = PROCESSED_DIR / "temiz_katalog.parquet"
-DECLUSTER_FILE = PROCESSED_DIR / "katalog_artci_etiketli.parquet"
 MAINSHOCK_STATS_FILE = PROCESSED_DIR / "anasok_istatistik.parquet"
+PRE_MC_FILE = PROCESSED_DIR / "mc_oncesi_buyuklukler.parquet"
 META_FILE = PROCESSED_DIR / "meta.json"
 
-# Türkiye ve yakın çevresi (enlem/boylam kutusu)
+# ---------------------------------------------------------------- Çalışma alanı
+# Türkiye ve yakın çevresini kapsayan enlem/boylam kutusu. Dışındaki kayıtlar analize girmez.
 LAT_MIN, LAT_MAX = 35.0, 43.0
 LON_MIN, LON_MAX = 25.0, 45.5
 
-# Fiziksel olarak anlamsız / şüpheli değerler için eşikler
-MAX_DEPTH_KM = 200.0           # Türkiye'de bunun altında deprem beklenmez
-DUP_TIME_SEC = 10.0            # aynı olayın iki kez kaydı sayılacak zaman farkı
-DUP_DIST_KM = 15.0             # ... ve mesafe farkı
-DUP_MAG_DIFF = 0.5             # ... ve büyüklük farkı
+# ---------------------------------------------------------------- Veri temizleme eşikleri
+MAX_DEPTH_KM = 200.0           # Türkiye'de bundan derin deprem beklenmez, hatalı kayıt sayılır
+# "Yakın tekrar": aynı depremin iki farklı kurumdan gelmiş iki kaydı. Şu üç koşul birlikte sağlanırsa tekrar sayılır:
+DUP_TIME_SEC = 10.0            # aralarındaki zaman farkı en fazla 10 saniye
+DUP_DIST_KM = 15.0             # aralarındaki mesafe en fazla 15 km
+DUP_MAG_DIFF = 0.5             # büyüklük farkı en fazla 0,5
 
-EARTH_RADIUS_KM = 6371.0088
+# ---------------------------------------------------------------- DBSCAN varsayılanları
+# Sitedeki varsayılan deprem bölgeleri bu iki değerle bulunur (Kümeleme sayfasında değiştirilebilir).
+DEFAULT_EPS_KM = 15.0          # iki ana şokun "komşu" sayılacağı en fazla mesafe
+DEFAULT_MIN_SAMPLES = 20       # bir noktanın "çekirdek" olması için eps içinde gereken en az nokta sayısı
 
-# Kümelerin isimlendirilmesi için referans şehirler (il merkezleri + komşu bölgeler)
+EARTH_RADIUS_KM = 6371.0088    # Dünya yarıçapı: km ↔ radyan dönüşümü ve haversine mesafesi için
+
+# ---------------------------------------------------------------- Yer adları
+# Kümelere isim vermek için referans yerler: küme merkezine en yakın yerin adı kümenin adı olur.
 CITIES = {
     "İstanbul": (41.01, 28.98), "İzmit": (40.77, 29.92), "Bursa": (40.19, 29.06),
     "Balıkesir": (39.65, 27.88), "Çanakkale": (40.15, 26.41), "Tekirdağ": (40.98, 27.51),
@@ -47,7 +60,7 @@ CITIES = {
     "Diyarbakır": (37.91, 40.24), "Batman": (37.88, 41.13), "Siirt": (37.93, 41.94),
     "Şanlıurfa": (37.16, 38.79), "Mersin": (36.80, 34.64), "Samsun": (41.29, 36.33),
     "Trabzon": (41.00, 39.72), "Sinop": (42.03, 35.15),
-    # Komşu bölgeler (katalog sınırları bunları da kapsıyor)
+    # Komşu bölgeler (çalışma alanı bunları da kapsıyor)
     "Ege Denizi (Midilli)": (39.10, 26.55), "Ege Denizi (Sakız)": (38.37, 26.14),
     "Ege Denizi (Sisam)": (37.75, 26.98), "Ege Denizi (İstanköy)": (36.85, 27.15),
     "Ege Denizi (Rodos)": (36.43, 28.22), "Girit": (35.24, 24.81),
@@ -56,8 +69,7 @@ CITIES = {
     "Irak (Musul)": (36.34, 43.13), "Suriye (Halep)": (36.20, 37.16), "Karadeniz": (42.30, 33.00),
 }
 
-# 81 il merkezi (plaka sırasıyla): İlim sayfasında il seçimi ve yakınlaştırılmış haritalarda yer adları için.
-# İl adı resmî adıdır (Kocaeli, Hatay, Afyonkarahisar...); koordinat il merkezinin (merkez ilçe) konumu.
+# 81 il merkezi (plaka sırasıyla): İlim sayfasındaki il seçimi ve yakınlaştırılmış haritalardaki yer adları için.
 IL_MERKEZLERI = {
     "Adana": (37.00, 35.32), "Adıyaman": (37.76, 38.28), "Afyonkarahisar": (38.76, 30.54),
     "Ağrı": (39.72, 43.05), "Amasya": (40.65, 35.83), "Ankara": (39.93, 32.86), "Antalya": (36.90, 30.70),

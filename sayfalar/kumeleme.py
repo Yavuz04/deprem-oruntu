@@ -1,12 +1,19 @@
+"""DEPREM BÖLGELERİ (ADIM 3 · KÜMELEME): DBSCAN ve K-Means, karşılaştırma, eps seçimi.
+
+Hesaplar: analiz/kumeleme.py. Kullanıcı ayarları (eps, min_samples, k) değiştirince kümeleme yeniden çalışır.
+Sayfanın akışı:  ayarlar → DBSCAN → K-Means → dört sekme (DBSCAN / K-Means / Karşılaştırma / eps seçimi)
+"""
 import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from src.clustering import (NOISE, cluster_summary, k_distance, name_clusters, quality_scores,
-                            run_dbscan, run_kmeans)
-from src.ui import (PALETTE, T, chart, cluster_colors, ders_notu, load_all, map_layout, page_header, sayi, style,
-                    tablo, tam, yuzde)
+from analiz.kumeleme import (NOISE, cluster_summary, k_distance, name_clusters, run_dbscan, run_kmeans,
+                             silhouette)
+from arayuz.gorunum import chart, cluster_colors, ders_notu, map_layout, page_header, sayi, style, tablo, tam, yuzde
+from arayuz.tema import PALETTE, T
+from arayuz.veri_yukleme import load_all
+
 
 df, ms, meta, _ = load_all()
 t = T()   # oturumun teması (koyu / açık)
@@ -39,16 +46,16 @@ data = data.reset_index(drop=True)
 @st.cache_data(show_spinner="DBSCAN çalışıyor...")
 def dbscan_cached(data, eps, min_samples):
     lab = run_dbscan(data, eps, min_samples)
-    return lab, name_clusters(data, lab), quality_scores(data, lab)
+    return lab, name_clusters(data, lab), silhouette(data, lab)
 
 
 @st.cache_data(show_spinner="K-Means çalışıyor...")
 def kmeans_cached(data, k):
     lab = run_kmeans(data, k)
-    return lab, name_clusters(data, lab), quality_scores(data, lab)
+    return lab, name_clusters(data, lab), silhouette(data, lab)
 
 
-lab_db, names_db, q_db = dbscan_cached(data, eps, min_samples)
+lab_db, names_db, sil_db = dbscan_cached(data, eps, min_samples)
 n_db = int(lab_db.max() + 1)
 if n_db < 2:
     st.warning("Bu ayarlarla 2'den az küme çıktı. eps'i büyütmeyi veya min_samples'ı küçültmeyi dene.")
@@ -59,7 +66,7 @@ with st.container(key="glass_controls_km"):
     same_k = c1.toggle("K-Means için k = DBSCAN küme sayısı", value=True,
                        help="Açıkken iki yöntem aynı sayıda kümeyle karşılaştırılır. Kapatırsan k'yı kendin seçersin.")
     k = n_db if same_k else c2.slider("K-Means k", 2, 80, min(n_db, 80))
-lab_km, names_km, q_km = kmeans_cached(data, k)
+lab_km, names_km, sil_km = kmeans_cached(data, k)
 
 
 @st.cache_data(show_spinner=False, max_entries=16)
@@ -103,11 +110,11 @@ def cluster_map(data, labels, names, color_all, light=False, tema=None):
     return map_layout(fig, 560, zoom=4.6), d
 
 
-def metrik_satiri(n_kume, gurultu, q, k_etiket="Küme sayısı", gurultu_help=None):
+def metrik_satiri(n_kume, gurultu, sil, k_etiket="Küme sayısı", gurultu_help=None):
     m1, m2, m3 = st.columns(3)
     m1.metric(k_etiket, n_kume)
     m2.metric("Gürültü oranı", yuzde(gurultu), help=gurultu_help)
-    m3.metric("Silhouette", sayi(q["silhouette"], 2), help="−1 ile 1 arası; yüksek olması iyi. Formülü "
+    m3.metric("Silhouette", sayi(sil, 2), help="−1 ile 1 arası; yüksek olması iyi. Formülü "
               "Karşılaştırma sekmesindeki yöntem notunda.")
 
 
@@ -135,7 +142,7 @@ def tab_dbscan():
             "formülüyle ölçüldü; ε km olarak verilip Dünya yarıçapına bölünerek radyana çevrildi. ε değerinin nasıl "
             "seçildiği *eps nasıl seçilir?* sekmesinde."
         )
-    metrik_satiri(n_db, (lab_db == -1).mean(), q_db,
+    metrik_satiri(n_db, (lab_db == -1).mean(), sil_db,
                   gurultu_help="Hiçbir yoğun bölgeye ait olmayan (dağınık) depremlerin oranı.")
     noise = int((lab_db < 0).sum())
     st.caption(f"**{tam(len(data) - noise)}** deprem bir kümeye atandı, **{tam(noise)}** deprem gürültü "
@@ -167,7 +174,7 @@ def tab_kmeans():
             "km cinsinden düzleme çevrildi (1° boylam Türkiye'de ~85 km, 1° enlem ~111 km)."
         )
 
-    metrik_satiri(k, 0.0, q_km, k_etiket="Küme sayısı (k)",
+    metrik_satiri(k, 0.0, sil_km, k_etiket="Küme sayısı (k)",
                   gurultu_help="K-Means her noktayı mutlaka bir kümeye atar; gürültü kavramı yoktur.")
     # K-Means'te gürültü olmadığı için gri kümeler yanıltıcı olur: tüm kümeler renkli
     fig, _ = cluster_map(data, lab_km, names_km, True, tema=t.ad)
@@ -199,13 +206,13 @@ def tab_karsilastirma():
     comp = pd.DataFrame({
         "Ölçüt": ["Küme sayısı", "Gürültü olarak ayrılan", "Silhouette (yüksek iyi)",
                   "Küme şekli varsayımı", "Önceden küme sayısı gerekir mi?", "Aykırı noktalar"],
-        "DBSCAN": [str(n_db), yuzde((lab_db == -1).mean()), sayi(q_db["silhouette"], 2),
+        "DBSCAN": [str(n_db), yuzde((lab_db == -1).mean()), sayi(sil_db, 2),
                    "Serbest (uzun, ince, kıvrımlı olabilir)", "Hayır", "Gürültü olarak ayrılır"],
-        "K-Means": [str(k), "%0", sayi(q_km["silhouette"], 2),
+        "K-Means": [str(k), "%0", sayi(sil_km, 2),
                     "Yuvarlak / dışbükey", "Evet (k)", "Bir kümeye zorla atanır"],
     })
     st.dataframe(comp, hide_index=True, width="stretch")
-    better_sil = "K-Means" if q_km["silhouette"] > q_db["silhouette"] else "DBSCAN"
+    better_sil = "K-Means" if sil_km > sil_db else "DBSCAN"
     st.markdown(
         f"**Silhouette skoru {better_sil} lehine çıkıyor.** Bu, K-Means'in daha iyi olduğu anlamına gelmiyor: "
         "silhouette, kümelerin *yuvarlak ve birbirinden uzak* olduğunu varsayan bir ölçüttür. Fay hatları gibi "

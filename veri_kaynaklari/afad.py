@@ -1,30 +1,24 @@
-"""AFAD deprem servisinden canlı veri çekme ve yerel arşivi güncel tutma.
+"""AFAD'DAN CANLI VERİ: AFAD deprem servisinden veri çekme ve yerel arşivi güncel tutma.
+
+Neden arşiv? AFAD servisi (apiv2) yalnızca son birkaç günü veriyor. Bu yüzden gelen depremler bir dosyada
+biriktirilir: data/raw/afad_arsiv.parquet
 
 Akış:
-  1. İlk çalıştırmada (yerel arşiv yoksa) 1990'dan bugüne yıl yıl veri çekilip
-     data/raw/afad_arsiv.parquet dosyasına yazılır (birkaç dakika sürebilir).
-  2. Sonraki her güncellemede yalnızca son kayıttan bu yana gelen depremler çekilir
-     (artımlı güncelleme) ve arşive eklenir. AFAD sonradan güncellediği depremleri
-     aynı eventID ile tekrar gönderdiği için en yeni kayıt tutulur.
-  3. AFAD apiv2 yalnızca son birkaç günü verdiği için eski dönem projeyle gelen birleşik
-     katalogdan, birleşik katalogun bittiği tarih ile AFAD arşivinin başladığı tarih arasındaki
-     boşluk ise EMSC'den (src/emsc.py) tamamlanır. AFAD'a hiç ulaşılamazsa site birleşik
-     katalogla çalışır.
+  1. GitHub Actions her gün `python -m veri_kaynaklari.afad` çalıştırır: arşive yeni depremler eklenir,
+     dosya repoya commit'lenir (.github/workflows/afad-arsiv.yml).
+  2. Site açılınca repodaki arşivi data/cache/ altındaki çalışma kopyasına alır (sync_live) ve en fazla
+     10 dakikada bir "son kayıttan beri yeni deprem var mı?" diye sorar (update). Repo dosyasına yazmaz.
+  3. Analiz kataloğu üç parçadan birleştirilir (load_catalog):
+       eski dönem → projeyle gelen birleşik katalog (USGS + EMSC + ISC)
+       boşluk     → EMSC (emsc.py)
+       son dönem  → AFAD arşivi
+  4. AFAD'a hiç ulaşılamazsa site projeyle gelen yedek veriyle açılır.
 
-Kalıcılık: data/raw/afad_arsiv.parquet repoda tutulur ve her gün GitHub Actions
-(.github/workflows/afad-arsiv.yml) tarafından `python -m src.afad` ile güncellenip commit'lenir.
-Çalışan site bu dosyaya yazmaz: açılışta onu data/cache/ altındaki çalışma kopyasına katar
-(sync_live) ve canlı güncellemeleri o kopyaya yapar. Böylece Streamlit Cloud yeniden
-başladığında en fazla bir günlük veri yeniden çekilir ve repo dosyası hiç değişmez.
-
-Servis adresi AFAD_BASE ortam değişkeniyle değiştirilebilir (test için).
-
-SSL: Sertifikalar "truststore" paketiyle işletim sisteminin (Windows'ta Windows sertifika
-deposunun) kendi doğrulamasıyla denetlenir. Windows eksik kök sertifikaları (ör. AFAD'ın
-kullandığı GlobalSign Root R46) ilk ihtiyaçta kendisi indirir; Python'un yerleşik ssl modülü
-bunu tetiklemediği için "self-signed certificate in certificate chain" hatası verebiliyordu.
-Kurumsal ağ / antivirüs araya girip yine de hata alınırsa, son çare olarak AFAD_SSL=kapali
-ortam değişkeniyle yalnızca AFAD istekleri için sertifika doğrulaması kapatılabilir (önerilmez).
+Teknik notlar:
+  - Sertifikalar "truststore" paketiyle Windows'un kendi sertifika deposundan doğrulanır (Python'un yerleşik
+    ssl modülü AFAD'ın kök sertifikasını bulamayıp hata verebiliyordu). Son çare: AFAD_SSL=kapali ortam
+    değişkeni doğrulamayı yalnızca AFAD için kapatır (önerilmez).
+  - Servisin adresi AFAD_BASE ortam değişkeniyle değiştirilebilir (test için).
 """
 import json
 import os
@@ -39,7 +33,7 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
-from . import config as C
+from analiz import ayarlar as C
 from . import emsc
 
 BASE = os.environ.get("AFAD_BASE", "https://deprem.afad.gov.tr").rstrip("/")
@@ -98,6 +92,7 @@ def _ssl_message(e: Exception) -> str:
 
 # ---------------------------------------------------------------- düşük seviye istek
 def _get(params: dict, retries: int = 3) -> list[dict]:
+    """AFAD servisine tek bir istek atar, JSON listesi döner. Bağlantı hatasında 3 kez dener."""
     url = FILTER_URL + "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers={"User-Agent": "deprem-oruntu",
                                                "Accept": "application/json"})
@@ -227,11 +222,13 @@ def _now_iso() -> str:
 
 
 def status() -> dict:
+    """Son güncelleme zamanı gibi durum bilgileri (kenar çubuğunda gösterilir)."""
     return _load_state()
 
 
 # ---------------------------------------------------------------- arşiv
 def _merge(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
+    """Eski arşiv ile yeni çekilen kayıtları birleştirir; aynı deprem iki kez varsa yenisi kalır."""
     if new.empty:
         return old
     both = pd.concat([old, new], ignore_index=True) if not old.empty else new
@@ -335,6 +332,7 @@ def update(path=ARCHIVE) -> dict:
 
 
 def _d(t) -> str:
+    """Tarihi '27.11.2026' biçiminde yazar (kaynak açıklaması için)."""
     return pd.Timestamp(t).tz_convert("Europe/Istanbul").strftime("%d.%m.%Y")
 
 
@@ -342,7 +340,7 @@ def load_catalog(path=ARCHIVE, gap_cache=None) -> tuple[pd.DataFrame, str]:
     """Analizde kullanılacak katalog: birleşik katalog (eski dönem) + EMSC (boşluk) + AFAD (canlı).
 
     gap_cache verilirse ve repodaki EMSC dosyası boşluğu kapsamıyorsa EMSC verisi oraya çekilir
-    (site bunu kullanır; repo dosyasını yalnızca `python -m src.afad` yazar).
+    (site bunu kullanır; repo dosyasını yalnızca `python -m veri_kaynaklari.afad` yazar).
     """
     with _lock:
         afad = pd.read_parquet(path)

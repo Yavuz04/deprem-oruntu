@@ -1,10 +1,17 @@
+"""VERİ VE ÖN İŞLEME (ADIM 1): temizleme adımları, büyüklük histogramı ve Mc, sabitlenmiş derinlikler.
+
+Hesaplar: analiz/on_isleme.py. Bu sayfa yalnızca sonuçları gösterir.
+"""
 import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.ui import PALETTE, T, chart, ders_notu, load_all, page_header, sayi, style, tablo, yuzde
+from arayuz.gorunum import chart, ders_notu, page_header, sayi, style, tablo, yuzde
+from arayuz.tema import PALETTE, T
+from arayuz.veri_yukleme import load_all
+
 
 df, ms, meta, pre_mc = load_all()
 t = T()   # oturumun teması (koyu / açık)

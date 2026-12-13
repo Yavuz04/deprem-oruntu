@@ -1,15 +1,20 @@
-"""Yeni gelen depremleri geçmişte bulunan örüntülerle yorumlar (Canlı Takip sayfası)."""
+"""CANLI TAKİP HESAPLARI: AFAD'dan yeni gelen depremleri geçmişte bulunan örüntülerle yorumlar.
+
+Bulunan örüntüler yeni veriye uygulanır:
+  - Kümeleme sonucu   → yeni deprem hangi deprem bölgesine düşüyor?        (assign_region)
+  - Artçı penceresi   → yakın zamandaki büyük bir depremin artçısı mı?     (aftershock_link)
+  - Geçmiş istatistik → bu büyüklükteki ana şoklar genelde kaç artçı üretti? (expectations)
+Bunlar tahmin değildir; geçmiş katalogda benzer depremlerde ne olduğunun özetidir.
+"""
 import numpy as np
 import pandas as pd
 from sklearn.neighbors import BallTree
 
-from . import config as C
-from .clustering import NOISE
-from .config import EARTH_RADIUS_KM
-from .decluster import aftershocks_by_mag, gk_window
-from .geo import haversine_km
-from .preprocess import MAG_BINS, MAG_LABELS
-
+from . import ayarlar as C
+from .artci import aftershocks_by_mag, gk_window
+from .cografya import haversine_km
+from .kumeleme import NOISE
+from .on_isleme import MAG_BINS, MAG_LABELS
 
 OUTSIDE = "Çalışma alanı dışında"
 
@@ -21,40 +26,45 @@ def in_study_area(events: pd.DataFrame) -> pd.Series:
 
 
 def assign_region(events: pd.DataFrame, ms: pd.DataFrame, eps_km: float) -> list[str]:
-    """Her depremi, eps km içindeki en yakın kümelenmiş ana şokun bölgesine atar.
-    Çalışma alanı dışındaki depremler (ör. İran'ın içleri) için kataloğun bir şey söylemesi mümkün değil; onlar
-    "dağınık sismisite" değil, ayrıca "Çalışma alanı dışında" olarak etiketlenir."""
+    """Her yeni depremi bir deprem bölgesine atar.
+
+    Kural (DBSCAN mantığıyla): eps km içinde kümelenmiş bir ana şok varsa, en yakınının bölgesi verilir;
+    yoksa "Dağınık (gürültü)". Çalışma alanı dışındaki depremler ayrıca "Çalışma alanı dışında" olur.
+    """
     inside = in_study_area(events).to_numpy()
-    core = ms[ms["kume"] >= 0]
+    core = ms[ms["kume"] >= 0]                         # yalnızca bir kümeye ait ana şoklar
     if core.empty or events.empty:
         return [NOISE if ok else OUTSIDE for ok in inside]
+    # BallTree: en yakın komşuyu hızlı bulan veri yapısı (haversine mesafesiyle)
     tree = BallTree(np.radians(core[["latitude", "longitude"]].to_numpy()), metric="haversine")
     d, i = tree.query(np.radians(events[["latitude", "longitude"]].to_numpy()), k=1)
-    d_km = d[:, 0] * EARTH_RADIUS_KM
+    d_km = d[:, 0] * C.EARTH_RADIUS_KM
     names = core["bolge"].to_numpy()[i[:, 0]]
     return [OUTSIDE if not ok else (n if dk <= eps_km else NOISE) for n, dk, ok in zip(names, d_km, inside)]
 
 
 def aftershock_link(events: pd.DataFrame, ms: pd.DataFrame) -> pd.DataFrame:
-    """Gardner-Knopoff penceresine göre her depremin bağlı olabileceği en büyük önceki depremi bulur.
+    """Her yeni deprem için: Gardner-Knopoff penceresine göre bağlı olabileceği daha büyük bir önceki deprem var mı?
 
-    Aday olarak hem arşivdeki ana şoklar hem de bu listedeki daha büyük depremler kullanılır
-    (arşiv henüz güncellenmemiş olsa bile az önceki büyük bir deprem hesaba katılsın diye).
+    Varsa "Muhtemel artçı" + o depremin bilgileri, yoksa "Bağımsız".
+    Adaylar: arşivdeki ana şoklar + listedeki yeni depremler (arşiv henüz güncellenmemiş olsa bile
+    az önceki büyük bir deprem hesaba katılsın diye).
     """
     cand = pd.concat([
         ms[["time_utc", "latitude", "longitude", "magnitude"]].assign(etiket=None),
         events[["time_utc", "latitude", "longitude", "magnitude"]].assign(etiket=None),
     ], ignore_index=True).drop_duplicates(subset=["time_utc", "latitude", "longitude"])
-    horizon = events["time_utc"].min() - pd.Timedelta(days=1100)   # en uzun GK penceresi ~1000 gün
+    horizon = events["time_utc"].min() - pd.Timedelta(days=1100)   # en uzun pencere ~1000 gün; öncesine bakmaya gerek yok
     cand = cand[cand["time_utc"] >= horizon].reset_index(drop=True)
-    L, T = gk_window(cand["magnitude"].to_numpy())
+    L, T = gk_window(cand["magnitude"].to_numpy())                 # her adayın penceresi
     out = []
     for e in events.itertuples():
-        dt = (e.time_utc - cand["time_utc"]).dt.total_seconds().to_numpy() / 86400
+        dt = (e.time_utc - cand["time_utc"]).dt.total_seconds().to_numpy() / 86400    # adaydan bu yana gün
         dist = haversine_km(e.latitude, e.longitude, cand["latitude"].to_numpy(), cand["longitude"].to_numpy())
+        # ★ aday önce olmuş, penceresinin içinde ve daha büyük
         ok = (dt > 0) & (dt <= T) & (dist <= L) & (cand["magnitude"].to_numpy() > e.magnitude)
         if ok.any():
-            j = np.flatnonzero(ok)[np.argmax(cand["magnitude"].to_numpy()[ok])]
+            j = np.flatnonzero(ok)[np.argmax(cand["magnitude"].to_numpy()[ok])]       # en büyük aday
             out.append({"durum": "Muhtemel artçı", "ana_sok_zaman": cand.at[j, "time_utc"],
                         "ana_sok_m": float(cand.at[j, "magnitude"]), "ana_soka_km": float(dist[j]),
                         "ana_soktan_gun": float(dt[j])})
@@ -65,14 +75,17 @@ def aftershock_link(events: pd.DataFrame, ms: pd.DataFrame) -> pd.DataFrame:
 
 
 def expectations(ms: pd.DataFrame):
-    """Geçmiş veriden: büyüklük sınıfına göre artçı olasılıkları ve büyüklük aralığına göre ortalama artçı sayısı."""
+    """Geçmiş veriden iki tablo:
+      tab     büyüklük sınıfına göre artçı sınıfı oranları (ör. M5-5.9 ana şokların %40'ında 10+ artçı)
+      by_mag  büyüklük aralığına göre ortalama artçı sayısı
+    """
     tab = pd.crosstab(ms["buyukluk_sinifi"], ms["artci_sinifi"], normalize="index")
     return tab, aftershocks_by_mag(ms)
 
 
 def mean_aftershocks(by_mag: pd.DataFrame, m: float, bin_w: float = 0.5, top: float = 7.0):
-    """m büyüklüğündeki bir ana şokun düştüğü aralıktaki (alt sınır, ortalama artçı); aralık yoksa None.
-    Yalnızca en üst aralık (top ve üstü) açık uçludur."""
+    """m büyüklüğündeki bir ana şokun düştüğü aralık için (alt sınır, ortalama artçı); aralık yoksa None.
+    Yalnızca en üst aralık (7 ve üstü) açık uçludur."""
     if by_mag.empty or m < by_mag["alt"].min():
         return None
     row = by_mag[by_mag["alt"] <= m + 1e-9].iloc[-1]
@@ -82,10 +95,12 @@ def mean_aftershocks(by_mag: pd.DataFrame, m: float, bin_w: float = 0.5, top: fl
 
 
 def mag_class(m: float) -> str:
+    """Tek bir büyüklüğün sınıfı ("M4-4.9" gibi), ön işlemedeki sınıflarla aynı."""
     return str(pd.cut([m], MAG_BINS, labels=MAG_LABELS, right=False)[0])
 
 
 def region_history(ms: pd.DataFrame, region: str) -> dict:
+    """Bir deprem bölgesinin geçmişi: ana şok sayısı, en büyük deprem, medyan derinlik, M5+ sayısı."""
     r = ms[ms["bolge"] == region]
     if r.empty:
         return {}

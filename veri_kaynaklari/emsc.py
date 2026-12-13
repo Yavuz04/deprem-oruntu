@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import config as C
+from analiz import ayarlar as C
 
 URL = "https://www.seismicportal.eu/fdsnws/event/1/query"
 MIN_MAG = 3.0

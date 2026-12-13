@@ -1,9 +1,19 @@
+"""BİRLİKTELİK KURALLARI (ADIM 4 · FP-GROWTH): ana şok özellikleri arasında "eğer → ise" kuralları.
+
+Hesaplar: analiz/kurallar.py. Sayfanın akışı:
+  1. Kullanıcı öznitelikleri ve eşikleri (destek, güven, lift) seçer
+  2. mine_rules() FP-Growth ile kuralları bulur, tablo ve grafik gösterilir
+  3. Kontrol: mevsim / gün dilimi büyüklüğü etkiliyor mu? (çubuk grafik)
+"""
 import plotly.express as px
 import streamlit as st
 
-from src.preprocess import FIXED_DEPTH_LABEL
-from src.rules import ATTRIBUTES, mine_rules, share_by_group
-from src.ui import PALETTE, T, chart, ders_notu, load_all, page_header, sayi, style, tablo, tam, yuzde
+from analiz.kurallar import ATTRIBUTES, drop_redundant, mine_rules, rule_measures, share_by_group
+from analiz.on_isleme import FIXED_DEPTH_LABEL
+from arayuz.gorunum import chart, ders_notu, page_header, sayi, style, tablo, tam, yuzde
+from arayuz.tema import PALETTE, T
+from arayuz.veri_yukleme import load_all
+
 
 df, ms, meta, _ = load_all()
 t = T()   # oturumun teması (koyu / açık)
@@ -14,11 +24,6 @@ st.markdown(
     "`Bölge=Antalya`, `Derinlik=Derin (>40 km)`, `Büyüklük=M5-5.9`, `Artçı=Çok artçı (10+)` gibi. "
     "**FP-Growth** ile sık geçen özellik kümeleri bulundu, bunlardan **eğer → ise** kuralları çıkarıldı."
 )
-
-
-def ornek_kural(ms, a_col, a_val, c_col, c_val):
-    A, B = ms[a_col] == a_val, ms[c_col] == c_val
-    return len(ms), int(A.sum()), int(B.sum()), int((A & B).sum())
 
 
 with ders_notu("Destek, güven, lift ve FP-Growth"):
@@ -34,7 +39,9 @@ with ders_notu("Destek, güven, lift ve FP-Growth"):
         "pozitif birliktelik, **lift < 1** → negatif. Sık görülen öğeler (ör. M<4, depremlerin %80'i) her kuralda "
         "yüksek güven üretir ama lift'leri 1'e yakındır. Bu yüzden kurallar **lift'e göre** sıralandı."
     )
-    N, nA, nB, nAB = ornek_kural(ms, "buyukluk_sinifi", "M5-5.9", "artci_sinifi", "Çok artçı (10+)")
+    # Veriden elle hesaplanmış bir örnek kural (analiz/kurallar.py: rule_measures)
+    r = rule_measures(ms, "buyukluk_sinifi", "M5-5.9", "artci_sinifi", "Çok artçı (10+)")
+    N, nA, nB, nAB = r["n"], r["n_a"], r["n_b"], r["n_ab"]
     if nA and nB:
         st.markdown(
             f"**Veriden örnek:** *Büyüklük = M5-5.9 → Artçı = Çok artçı (10+)*\n\n"
@@ -100,12 +107,7 @@ if rules.empty:
 if target != "Hepsi":
     rules = rules[rules["consequents"].apply(lambda s: all(x.startswith(target + "=") for x in s))]
 if prune and not rules.empty:
-    keep = []
-    for i, r in rules.iterrows():
-        shorter = rules[(rules["consequents"] == r["consequents"]) &
-                        (rules["antecedents"].apply(lambda a: a < r["antecedents"]))]
-        keep.append(shorter.empty or r["lift"] > shorter["lift"].max() * 1.05)
-    rules = rules[keep]
+    rules = drop_redundant(rules)
 
 m1, m2, m3 = st.columns(3)
 m1.metric("Ana şok (sepet)", tam(len(ms)))

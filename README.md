@@ -29,7 +29,7 @@ Tarayıcıda `http://localhost:8501` açılır.
 
 1. **Arşiv repoda:** AFAD apiv2 yalnızca son birkaç günü verdiği için AFAD arşivi
    (`data/raw/afad_arsiv.parquet`) repoda tutulur. GitHub Actions (`.github/workflows/afad-arsiv.yml`) her gün
-   06:17 TSİ'de `python -m src.afad` ile arşive yeni depremleri ekler ve değişikliği commit'ler. Actions
+   06:17 TSİ'de `python -m veri_kaynaklari.afad` ile arşive yeni depremleri ekler ve değişikliği commit'ler. Actions
    sekmesinden **Run workflow** ile elle de çalıştırılabilir.
 2. **Site açılışı:** Site repodaki arşivi `data/cache/` altındaki çalışma kopyasına alır (repo dosyasına hiç
    yazmaz). Ardından en fazla 10 dakikada bir AFAD'a "son kayıttan beri yeni deprem var mı?" diye sorar,
@@ -48,8 +48,8 @@ Tarayıcıda `http://localhost:8501` açılır.
 Bağlantıyı siteyi açmadan test etmek için:
 
 ```bash
-python -m src.afad --test     # AFAD'a bağlanır, saat dilimini tespit eder, son 24 saati yazdırır
-python -m src.afad            # arşivi kurar (yoksa) veya günceller
+python -m veri_kaynaklari.afad --test   # AFAD'a bağlanır, saat dilimini tespit eder, son 24 saati yazdırır
+python -m veri_kaynaklari.afad          # arşivi kurar (yoksa) veya günceller
 ```
 
 Ayarlar (ortam değişkeni):
@@ -82,36 +82,64 @@ Analiz kataloğu üç parçadan birleştirilir, sitede kaynak satırı da buna g
   arındırıldığı Türkiye kataloğu (84.080 olay, 1990–2026). Kaynak:
   [github.com/Ayberkrk/turkiye-deprem-verisi](https://github.com/Ayberkrk/turkiye-deprem-verisi) (kod MIT; veri
   katmanları kaynağına göre USGS kamu malı, EMSC/ISC atıf zorunlu, akademik kullanım). Bunun işlenmiş hali
-  `data/processed/` içindedir; ön işleme ayarlarını değiştirirsen `python -m src.build` ile yeniden üret.
+  `data/processed/` içindedir; ön işleme ayarlarını değiştirirsen `python -m analiz.hesapla` ile yeniden üret.
 
 ## Proje yapısı
 
 ```
-app.py                   Streamlit giriş noktası (sayfa menüsü)
-views/                   Sitenin sayfaları
-  genel_bakis.py           özet, harita, yıllık dağılım
-  canli.py                 dakikada bir yenilenen son depremler ve yorumları
-  ilim.py                  seçilen il çevresindeki depremlerin özeti (?il=... bağlantısıyla)
-  veri_on_isleme.py        temizleme adımları, büyüklük histogramı ve Mc, derinlik kalitesi
-  kumeleme.py              DBSCAN / K-Means, silhouette, k-mesafe grafiği
-  artci.py                 deprem inceleme, günlük artçı grafiği, büyüklüğe göre artçı sayısı
-  kurallar.py              FP-Growth kuralları, mevsim / gün dilimine göre yüzde karşılaştırması
-  bulgular.py              veriden canlı hesaplanan bulgular ve sonuç
-src/
-  config.py                sabitler, dosya yolları, bölge sınırları, 81 il merkezi
-  ilim.py                  İlim sayfasının hesapları (yarıçap içi süzme, çember, yıllık sayılar)
-  preprocess.py            temizleme, Mc (maksimum eğrilik), öznitelikler
-  decluster.py             Gardner-Knopoff, ana şok özetleri, büyüklüğe göre ortalama artçı
-  clustering.py            DBSCAN, K-Means, silhouette, k-mesafe
-  rules.py                 işlem tablosu, FP-Growth, birliktelik kuralları, gruplara göre oranlar
-  geo.py                   haversine, en yakın yer, km izdüşümü
-  afad.py                  AFAD istemcisi: ilk kurulum, artımlı güncelleme, saat dilimi tespiti
-  pipeline.py              ham katalogdan tüm analiz tablolarına giden zincir
-  live.py                  yeni depremleri bölge / artçı / beklenti olarak yorumlama
-  build.py                 yedek veri için hesapları yapıp data/processed/ içine yazar
-data/raw/                ham katalog
-data/processed/          site tarafından okunan hazır dosyalar
+app.py                     Giriş noktası: menüyü kurar, seçilen sayfayı çalıştırır
+
+analiz/                    ★ VERİ MADENCİLİĞİ KODU (sunumda anlatılacak kısım)
+  ayarlar.py                 eşikler, çalışma alanı, dosya yolları, il koordinatları
+  cografya.py                haversine mesafe, km dönüşümü, en yakın yer
+  on_isleme.py               ADIM 1 · temizleme, Mc, öznitelik türetme / ayrıklaştırma
+  artci.py                   ADIM 2 · Gardner-Knopoff ile ana şok / artçı ayrımı
+  kumeleme.py                ADIM 3 · DBSCAN, K-Means, silhouette, k-mesafe
+  kurallar.py                ADIM 4 · FP-Growth, destek / güven / lift
+  hesapla.py                 adımları sırayla çalıştıran zincir (+ yedek veriyi üretir)
+  canli.py                   Canlı Takip: bulunan örüntüleri yeni depremlere uygulama
+  ilim.py                    İlim sayfası: il çevresindeki depremlerin özeti
+
+veri_kaynaklari/           Veriyi internetten getirir (analiz yapmaz)
+  afad.py                    AFAD'dan canlı veri, arşivin güncel tutulması
+  emsc.py                    eski katalog ile AFAD arşivi arasındaki boşluk (EMSC)
+
+arayuz/                    Sitenin görünümü
+  veri_yukleme.py            load_all(): bütün sayfalar veriyi buradan alır
+  gorunum.py                 Türkçe sayı biçimi, grafik stili, harita, sayfa parçaları
+  tema.py                    koyu / açık tema renkleri ve tema düğmesi
+  style.css, style-light.css
+
+sayfalar/                  Sitenin sayfaları (yalnızca gösterir; hesaplar analiz/ içinde)
+  genel_bakis.py  canli.py  ilim.py  veri_on_isleme.py
+  kumeleme.py  artci.py  kurallar.py  bulgular.py
+
+data/raw/                  ham katalog ve AFAD arşivi
+data/processed/            AFAD'a ulaşılamazsa açılan hazır sonuçlar
 ```
+
+Kural: **hesap `analiz/` içinde, gösterim `sayfalar/` içinde.** Örneğin `sayfalar/kumeleme.py` ayarları alır,
+`analiz/kumeleme.py` içindeki `run_dbscan()` fonksiyonunu çağırır ve sonucu haritada gösterir.
+
+## Kod rehberi (sunum için)
+
+Veri `analiz/hesapla.py` içindeki `run_pipeline()` fonksiyonunda sırayla şu adımlardan geçer. Kodda **★** ile
+işaretli satırlar yöntemin kalbidir; dosyada "★" diye aratınca bulunur.
+
+| Soru | Dosya · fonksiyon |
+|---|---|
+| Veri nasıl temizlendi? Tekrar eden kayıtlar nasıl bulundu? | `analiz/on_isleme.py` · `preprocess()`, `_flag_duplicates()` |
+| Mc nedir, nasıl hesaplandı? | `analiz/on_isleme.py` · `magnitude_of_completeness()` |
+| Sürekli değerler nasıl kategoriye çevrildi? | `analiz/on_isleme.py` · `preprocess()` içindeki 3. bölüm (`pd.cut`) |
+| Artçılar nasıl ayrıldı? | `analiz/artci.py` · `gk_window()`, `gardner_knopoff()` |
+| DBSCAN'de mesafe nasıl ölçüldü, eps nasıl verildi? | `analiz/kumeleme.py` · `run_dbscan()` |
+| eps nasıl seçildi? | `analiz/kumeleme.py` · `k_distance()` |
+| K-Means neden km'ye çevrilmiş koordinat kullanıyor? | `analiz/cografya.py` · `to_xy_km()` |
+| Kümeler nasıl değerlendirildi / isimlendirildi? | `analiz/kumeleme.py` · `silhouette()`, `name_clusters()` |
+| Sepetler (transaction) nasıl oluşturuldu? | `analiz/kurallar.py` · `build_transactions()` |
+| FP-Growth ve kurallar nasıl çıkarıldı? | `analiz/kurallar.py` · `mine_rules()`, `drop_redundant()` |
+| Destek / güven / lift elle nasıl hesaplanır? | `analiz/kurallar.py` · `rule_measures()` |
+| Canlı veri nereden, ne sıklıkla geliyor? | `arayuz/veri_yukleme.py` · `load_all()`, `veri_kaynaklari/afad.py` |
 
 ## İnternette yayınlama (Streamlit Community Cloud, ücretsiz)
 
